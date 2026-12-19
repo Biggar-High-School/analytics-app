@@ -49,6 +49,7 @@
       .checking-copy { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
       @keyframes checking-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .checking-spinner { animation: none; } }
+      .hidden-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
       .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
@@ -90,7 +91,7 @@
         <span class="checking-spinner" aria-hidden="true"></span>
         <div>
           <h1 class="checking-title">Checking your GLOW access</h1>
-          <p class="checking-copy">Opening the GLOW sign-in and group check. If prompted, sign in with your GLOW account.</p>
+          <p class="checking-copy">Checking your GLOW group in the background. If background sign-in is blocked, a direct-check option will appear.</p>
         </div>
       </section>
     </main>
@@ -103,16 +104,19 @@
       <section class="hero">
         <div class="eyebrow">Verify before opening the test</div>
         <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
-        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check opens in this tab and returns only the role label.</p>
+        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in the background and returns only the role label.</p>
       </section>
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
           <div><div class="eyebrow">Group membership</div><h2 id="access-gate-title">Check GLOW access</h2></div>
-          <button class="button primary" id="start-role-check" type="button">Try GLOW check again</button>
+          <div class="actions">
+            <button class="button primary" id="start-role-check" type="button">Try GLOW check again</button>
+            <a class="button" id="open-direct-check" hidden>Open GLOW check directly</a>
+          </div>
         </div>
         <div class="content">
           <div id="access-status" class="message show" role="status" aria-live="polite">Access has not been checked in this tab.</div>
-          <p class="small">The check starts automatically when this page opens. If your GLOW account is in the configured Teacher or SLT group, the local-folder test will open after the check. You may need to sign in or approve the Google Groups permission.</p>
+          <p class="small">The check starts automatically in the background. If GLOW requires sign-in or permission approval in a separate page, use the direct-check option below.</p>
           <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
         </div>
       </section>
@@ -180,6 +184,7 @@
       </section>
       <footer>Open this page directly in current Edge or Chrome. Do not embed it in another site for this test. A new browser profile or computer needs a new folder selection. Do not use student records.</footer>
     </main>
+    <iframe class="hidden-frame" id="glow-check-frame" title="Background GLOW group check" aria-hidden="true" tabindex="-1"></iframe>
     <script>
       (() => {
         "use strict";
@@ -192,6 +197,7 @@
         const storageSupported = "indexedDB" in window;
         const state = { directory: null, entries: [] };
         let roleReturnHandled = false;
+        let roleCheckTimer = 0;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -236,20 +242,91 @@
           window.crypto.getRandomValues(bytes);
           return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
         }
+        function roleCheckUrl(requestState, embedded) {
+          const appUrl = new URL(GAS_ROLE_CHECK_URL);
+          appUrl.searchParams.set("bridge", "1");
+          appUrl.searchParams.set("state", requestState);
+          if (embedded) appUrl.searchParams.set("embedded", "1");
+          return appUrl.toString();
+        }
+        function offerDirectCheck(requestState) {
+          const link = $("open-direct-check");
+          link.href = roleCheckUrl(requestState, false);
+          link.hidden = false;
+        }
         function startRoleCheck() {
           try {
             $("access-gate").hidden = true;
             $("protected-app").hidden = true;
             $("checking-screen").hidden = false;
+            $("open-direct-check").hidden = true;
+            window.clearTimeout(roleCheckTimer);
             const requestState = makeRoleState();
             window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
-            const appUrl = new URL(GAS_ROLE_CHECK_URL);
-            appUrl.searchParams.set("bridge", "1");
-            appUrl.searchParams.set("state", requestState);
-            window.location.assign(appUrl.toString());
+            roleReturnHandled = false;
+            $("glow-check-frame").src = roleCheckUrl(requestState, true);
+            roleCheckTimer = window.setTimeout(() => {
+              let pendingState = "";
+              try {
+                pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+              } catch (error) {
+                showRoleStatus("This browser cannot store the check state. Open the GLOW check directly to continue.", true);
+                return;
+              }
+              if (pendingState !== requestState) return;
+              offerDirectCheck(requestState);
+              showRoleStatus("The background check did not respond. Open the GLOW check directly to sign in or review the error.", true);
+            }, 15000);
           } catch (error) {
             showRoleStatus("Could not start the GLOW role check in this browser.", true);
           }
+        }
+        function startDirectRoleCheck() {
+          try {
+            let requestState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            if (!requestState) {
+              requestState = makeRoleState();
+              window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
+            }
+            window.location.assign(roleCheckUrl(requestState, false));
+          } catch (error) {
+            showRoleStatus("Could not open the GLOW role check in this browser.", true);
+          }
+        }
+        function handleRoleResult(returnedRole, returnedState, isMessage) {
+          let pendingState = "";
+          try {
+            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            if (!pendingState || returnedState !== pendingState) {
+              if (!isMessage) showRoleStatus("The returned role check did not match this tab's request. Start the check again.", true);
+              return !isMessage;
+            }
+            window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
+          } catch (error) {
+            showRoleStatus("This browser could not verify the return state. Start the check again.", true);
+            return true;
+          }
+          window.clearTimeout(roleCheckTimer);
+          roleReturnHandled = true;
+
+          const labels = {
+            slt: "GLOW recognized the SLT role.",
+            teacher: "GLOW recognized the Teacher role.",
+            none: "GLOW did not match this account to a configured group."
+          };
+          if (returnedRole === "teacher" || returnedRole === "slt") showProtectedApp(returnedRole);
+          else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
+          else if (returnedRole === "error") {
+            showRoleStatus("The background check could not complete. Open the GLOW check directly to review the error.", true);
+            try {
+              const directState = makeRoleState();
+              window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
+              offerDirectCheck(directState);
+            } catch (error) {}
+          } else {
+            showRoleStatus("The GLOW check returned an unexpected result. Try the check again.", true);
+          }
+          return true;
         }
         function consumeRoleReturn() {
           const params = new URLSearchParams(window.location.hash.slice(1));
@@ -259,29 +336,15 @@
           roleReturnHandled = true;
 
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
-          let pendingState = "";
-          try {
-            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
-            window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
-          } catch (error) {
-            showRoleStatus("This browser could not verify the return state. Start the check again.", true);
-            return true;
-          }
-          if (!pendingState || returnedState !== pendingState) {
-            showRoleStatus("The returned role check did not match this tab's request. Start the check again.", true);
-            return true;
-          }
-
-          const labels = {
-            slt: "GLOW recognized the SLT role.",
-            teacher: "GLOW recognized the Teacher role.",
-            none: "GLOW did not match this account to a configured group."
-          };
-          if (returnedRole === "teacher" || returnedRole === "slt") showProtectedApp(returnedRole);
-          else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
-          else if (returnedRole === "error") showRoleStatus("The GLOW role check did not complete. Check the Apps Script page for its error message.", true);
-          else showRoleStatus("The GLOW check returned an unexpected result.", true);
-          return true;
+          return handleRoleResult(returnedRole, returnedState, false);
+        }
+        function handleRoleMessage(event) {
+          const allowedOrigin = event.origin === "https://script.google.com"
+            || event.origin === "https://script.googleusercontent.com"
+            || /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/i.test(event.origin);
+          if (!allowedOrigin || !event.data || event.data.type !== "glow-role-result") return;
+          if (!["teacher", "slt", "none", "error"].includes(event.data.role)) return;
+          handleRoleResult(event.data.role, event.data.state, true);
         }
         function openDb() {
           return new Promise((resolve, reject) => {
@@ -471,6 +534,7 @@
         $("download-sample").addEventListener("click", downloadSample);
         $("folder-input").addEventListener("change", handleFileInput);
         window.addEventListener("pagehide", clearPreview);
+        window.addEventListener("message", handleRoleMessage);
         window.addEventListener("hashchange", consumeRoleReturn);
         window.addEventListener("pageshow", (event) => {
           if (!event.persisted) return;

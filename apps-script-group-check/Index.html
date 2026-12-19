@@ -79,6 +79,7 @@
       body.bridge-mode .shell { max-width: 620px; padding: 0; }
       body.bridge-mode .content { padding: 8px; }
       body.bridge-mode #page-role { margin: 0; padding: 16px; }
+      body.embedded-bridge-mode { display: none !important; }
       @media (max-width: 700px) {
         .shell { padding: 0 16px; }
         .content { padding-top: 26px; }
@@ -193,8 +194,10 @@
     <script>
       const SERVER_INITIAL_PAGE = <?!= JSON.stringify(initialPage) ?>;
       const SERVER_BRIDGE_MODE = <?!= JSON.stringify(bridgeMode) ?>;
+      const SERVER_EMBEDDED_MODE = <?!= JSON.stringify(embeddedMode) ?>;
       const SERVER_BRIDGE_STATE = <?!= JSON.stringify(bridgeState) ?>;
       const PAGES_RETURN_URL = <?!= JSON.stringify(pagesReturnUrl) ?>;
+      const PAGES_ORIGIN = <?!= JSON.stringify(pagesOrigin) ?>;
       const VALID_PAGES = ['overview', 'folder', 'preview', 'role'];
       const DB_NAME = 'apps-script-folder-picker-test';
       const STORE_NAME = 'handles';
@@ -231,6 +234,18 @@
 
       function preparePagesReturn(role) {
         if (!SERVER_BRIDGE_MODE || !SERVER_BRIDGE_STATE) return;
+        if (SERVER_EMBEDDED_MODE) {
+          try {
+            window.top.postMessage({
+              type: 'glow-role-result',
+              role: role,
+              state: SERVER_BRIDGE_STATE
+            }, PAGES_ORIGIN);
+          } catch (error) {
+            // The Pages gate will offer the direct-check fallback on timeout.
+          }
+          return;
+        }
         try {
           const returnUrl = new URL(PAGES_RETURN_URL);
           const fragment = new URLSearchParams();
@@ -563,6 +578,7 @@
 
       function initialize() {
         document.body.classList.toggle('bridge-mode', SERVER_BRIDGE_MODE);
+        document.body.classList.toggle('embedded-bridge-mode', SERVER_EMBEDDED_MODE);
         setBadge('secure-badge', window.isSecureContext, window.isSecureContext ? 'Secure context detected.' : 'The page is not a secure context.');
         const topLevel = window.self === window.top;
         const contextBadge = $('context-badge');
