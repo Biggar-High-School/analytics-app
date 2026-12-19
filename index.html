@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Local Folder Access Test</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", Arial, sans-serif;
+        --ink: #20343a;
+        --muted: #66777a;
+        --paper: #f7f5ef;
+        --surface: #fffefa;
+        --line: #deddd3;
+        --green: #2d625c;
+        --green-soft: #e6efeb;
+        --red: #9f4942;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: radial-gradient(circle at 90% 0, #ede7d4 0, transparent 28rem), var(--paper); }
+      button, input { font: inherit; }
+      .shell { width: min(900px, 100%); margin: 0 auto; padding: 24px 20px 48px; }
+      .topline { display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+      .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+      .mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--green); background: var(--green-soft); }
+      .eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+      .hero { padding: 42px 0 24px; }
+      h1 { margin: 10px 0; font-size: clamp(36px, 7vw, 58px); line-height: 1.02; letter-spacing: -.05em; }
+      h1 span { color: var(--green); font-weight: 500; }
+      .intro { max-width: 680px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+      .status-row, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .status-row { margin-top: 18px; }
+      .pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted); background: var(--surface); font-size: 11px; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: #87958a; }
+      .pill.good .dot { background: #4c885f; }
+      .pill.bad .dot { background: #b0554d; }
+      .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,254,250,.94); }
+      .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
+      h2 { margin: 5px 0 0; font-size: 19px; }
+      .content { padding: 17px 19px 19px; }
+      .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
+      .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
+      .button:hover:not(:disabled) { border-color: #a5b9af; }
+      .button:focus-visible, input:focus-visible { outline: 3px solid #bc7654; outline-offset: 2px; }
+      .button:disabled { cursor: not-allowed; opacity: .55; }
+      .button.danger { color: var(--red); }
+      .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #c4d6ce; border-radius: 8px; color: #315d4d; background: #eef5f0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+      .message.show { display: block; }
+      .message.error { border-color: #e1c4bf; color: var(--red); background: #fbf0ed; }
+      .location { min-height: 28px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .files { display: grid; gap: 7px; margin-top: 12px; }
+      .file { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      .file-name { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+      .empty { padding: 18px 10px; color: var(--muted); font-size: 12px; line-height: 1.6; text-align: center; }
+      .preview { display: none; margin-top: 15px; border-top: 1px solid var(--line); padding-top: 14px; }
+      .preview.show { display: block; }
+      .preview h3 { margin: 0 0 9px; font-size: 13px; overflow-wrap: anywhere; }
+      pre { max-height: 320px; overflow: auto; margin: 0; padding: 13px; border-radius: 8px; color: #324c48; background: #f0f1e9; font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+      .callout { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--green); border-radius: 0 8px 8px 0; color: #48635d; background: var(--green-soft); font-size: 11px; line-height: 1.6; }
+      .sample { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+      .sample strong { display: block; font-size: 11px; }
+      .sample small { color: var(--muted); font-size: 10px; }
+      footer { margin-top: 22px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.6; }
+      .hidden-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+      @media (max-width: 640px) {
+        .shell { padding: 18px 14px 32px; }
+        .hero { padding-top: 32px; }
+        .panel-head { align-items: flex-start; flex-direction: column; }
+        .actions { width: 100%; }
+        .actions .button { flex: 1; }
+        .sample { align-items: flex-start; flex-direction: column; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topline">
+        <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
+        <span class="eyebrow">Standalone HTTPS page</span>
+      </header>
+
+      <section class="hero">
+        <div class="eyebrow">Browser local-file test</div>
+        <h1>Read a folder.<br><span>Keep the files there.</span></h1>
+        <p class="intro">Test whether a top-level GitHub Pages site can read JSON files from a teacher-selected OneDrive-synced folder. The browser reads the selected file locally; it is not uploaded or saved by this site.</p>
+        <div class="status-row" aria-label="Browser capabilities">
+          <span id="secure-status" class="pill"><i class="dot"></i><span>Checking HTTPS</span></span>
+          <span id="context-status" class="pill"><i class="dot"></i><span>Checking page context</span></span>
+          <span id="picker-status" class="pill"><i class="dot"></i><span>Checking folder picker</span></span>
+          <span id="storage-status" class="pill"><i class="dot"></i><span>Checking browser storage</span></span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="test-title">
+        <div class="panel-head">
+          <div><div class="eyebrow">Folder access</div><h2 id="test-title">Choose a test folder</h2></div>
+          <div class="actions">
+            <button class="button primary" id="choose" type="button">Choose folder</button>
+            <button class="button" id="reconnect" type="button" hidden>Reconnect</button>
+            <button class="button danger" id="forget" type="button" disabled>Forget folder</button>
+          </div>
+        </div>
+        <div class="content">
+          <div id="message" class="message" role="status" aria-live="polite"></div>
+          <div id="location" class="location">No folder selected in this browser.</div>
+          <div id="files" class="files" aria-live="polite"></div>
+          <div id="empty" class="empty">Choose a folder containing the downloaded synthetic JSON. Only JSON files directly inside it will be listed.</div>
+          <section id="preview" class="preview" aria-label="JSON preview">
+            <h3 id="preview-name"></h3>
+            <pre id="json-output"></pre>
+          </section>
+          <div class="callout"><strong>Privacy test:</strong> the page has no API or upload code. Only the folder handle is stored in this browser; selected file contents stay in page memory while open. The handle is tied to this browser and computer, and the browser may ask you to reconnect after reload.</div>
+          <div class="sample">
+            <div><strong>Use synthetic data only</strong><small>The sample contains no names or personal information.</small></div>
+            <button class="button" id="download-sample" type="button">Download sample JSON</button>
+          </div>
+          <div class="actions" style="margin-top:14px">
+            <label class="button" for="folder-input">Use standard folder picker
+              <input class="hidden-input" id="folder-input" type="file" webkitdirectory directory multiple accept=".json,application/json">
+            </label>
+          </div>
+          <div class="callout"><strong>Fallback:</strong> if this browser blocks the remembered-folder picker, choose the folder with the standard file picker. That method cannot restore the selection after reload.</div>
+        </div>
+      </section>
+      <footer>Open this page directly in current Edge or Chrome. Do not embed it in another site for this test. A new browser profile or computer needs a new folder selection. Do not use student records.</footer>
+    </main>
+    <script>
+      (() => {
+        "use strict";
+        const DB_NAME = "school-local-folder-test";
+        const STORE_NAME = "handles";
+        const HANDLE_KEY = "selected-folder";
+        const pickerSupported = typeof window.showDirectoryPicker === "function";
+        const storageSupported = "indexedDB" in window;
+        const state = { directory: null, entries: [] };
+        const $ = (id) => document.getElementById(id);
+        const sample = {
+          kind: "synthetic-test-only",
+          classSummary: { totalItems: 3, notes: ["Made-up example data.", "No names or personal information."] }
+        };
+
+        function setPill(id, good, text) {
+          const pill = $(id);
+          pill.className = "pill " + (good ? "good" : "bad");
+          pill.lastElementChild.textContent = text;
+        }
+        function showMessage(text, error) {
+          const box = $("message");
+          box.textContent = text;
+          box.className = "message show" + (error ? " error" : "");
+        }
+        function clearMessage() {
+          $("message").textContent = "";
+          $("message").className = "message";
+        }
+        function openDb() {
+          return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        }
+        async function storeHandle(handle) {
+          const db = await openDb();
+          await new Promise((resolve, reject) => {
+            const request = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(handle, HANDLE_KEY);
+            request.onsuccess = resolve;
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+        }
+        async function getStoredHandle() {
+          const db = await openDb();
+          const handle = await new Promise((resolve, reject) => {
+            const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(HANDLE_KEY);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+          return handle;
+        }
+        async function deleteStoredHandle() {
+          const db = await openDb();
+          await new Promise((resolve, reject) => {
+            const request = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).delete(HANDLE_KEY);
+            request.onsuccess = resolve;
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+        }
+        function clearPreview() {
+          $("preview").classList.remove("show");
+          $("preview-name").textContent = "";
+          $("json-output").textContent = "";
+        }
+        function renderFiles() {
+          const list = $("files");
+          list.replaceChildren();
+          $("empty").hidden = state.entries.length > 0;
+          state.entries.forEach((entry, index) => {
+            const row = document.createElement("div");
+            row.className = "file";
+            const name = document.createElement("span");
+            name.className = "file-name";
+            name.textContent = entry.name;
+            const button = document.createElement("button");
+            button.className = "button";
+            button.type = "button";
+            button.textContent = "Preview JSON";
+            button.addEventListener("click", () => previewFile(index));
+            row.append(name, button);
+            list.append(row);
+          });
+        }
+        async function readDirectory(handle) {
+          clearMessage();
+          state.directory = handle;
+          state.entries = [];
+          for await (const [name, child] of handle.entries()) {
+            if (child.kind === "file" && name.toLowerCase().endsWith(".json")) {
+              state.entries.push({ name, getFile: () => child.getFile() });
+            }
+          }
+          state.entries.sort((a, b) => a.name.localeCompare(b.name));
+          $("location").textContent = "Selected folder: " + handle.name + " · " + state.entries.length + " JSON file(s) found.";
+          $("forget").disabled = false;
+          $("reconnect").hidden = false;
+          renderFiles();
+          if (!state.entries.length) showMessage("No JSON files were found directly inside this folder.", false);
+        }
+        async function chooseDirectory() {
+          clearMessage();
+          let step = "Opening the browser folder picker";
+          try {
+            const handle = await window.showDirectoryPicker({ mode: "read" });
+            step = "Saving the folder handle in this browser";
+            await storeHandle(handle);
+            step = "Reading the selected folder";
+            await readDirectory(handle);
+          } catch (error) {
+            if (error && error.name === "AbortError") return showMessage("Folder selection was cancelled.", false);
+            showMessage(step + " failed — " + errorDetails(error), true);
+          }
+        }
+        async function reconnect() {
+          if (!state.directory) return chooseDirectory();
+          try {
+            const permission = await state.directory.requestPermission({ mode: "read" });
+            if (permission === "granted") await readDirectory(state.directory);
+            else showMessage("Read access was not granted.", true);
+          } catch (error) {
+            showMessage("Could not reconnect — " + errorDetails(error), true);
+          }
+        }
+        function handleFileInput(event) {
+          const selected = Array.from(event.target.files || []);
+          state.directory = null;
+          state.entries = selected
+            .filter((file) => file.name.toLowerCase().endsWith(".json"))
+            .map((file) => ({ name: file.webkitRelativePath || file.name, getFile: async () => file }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          $("location").textContent = selected.length
+            ? "Selected " + state.entries.length + " JSON file(s). This file-input selection is not remembered."
+            : "No folder selected in this browser.";
+          $("forget").disabled = false;
+          $("reconnect").hidden = true;
+          clearPreview();
+          clearMessage();
+          renderFiles();
+        }
+        async function previewFile(index) {
+          clearPreview();
+          clearMessage();
+          const entry = state.entries[index];
+          if (!entry) return;
+          try {
+            const file = await entry.getFile();
+            const content = JSON.parse(await file.text());
+            $("preview-name").textContent = entry.name + " · valid JSON";
+            $("json-output").textContent = JSON.stringify(content, null, 2);
+          } catch (error) {
+            $("preview-name").textContent = entry.name + " · could not parse";
+            $("json-output").textContent = error instanceof SyntaxError
+              ? "This file is not valid JSON."
+              : "This file could not be read. Reconnect the folder and try again.";
+          }
+          $("preview").classList.add("show");
+        }
+        function errorDetails(error) {
+          const name = error && typeof error.name === "string" ? error.name : "UnknownError";
+          const message = error && typeof error.message === "string" ? error.message.slice(0, 220) : "";
+          return message ? name + ": " + message : name;
+        }
+        async function forgetFolder() {
+          try {
+            await deleteStoredHandle();
+            state.directory = null;
+            state.entries = [];
+            $("folder-input").value = "";
+            $("location").textContent = "No folder selected in this browser.";
+            $("forget").disabled = true;
+            $("reconnect").hidden = true;
+            clearPreview();
+            clearMessage();
+            renderFiles();
+            showMessage("The saved folder handle and page preview have been cleared.", false);
+          } catch (error) {
+            showMessage("Could not remove the saved folder handle — " + errorDetails(error), true);
+          }
+        }
+        function downloadSample() {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(sample, null, 2)], { type: "application/json" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "synthetic-folder-picker-sample.json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        async function restoreFolder() {
+          try {
+            const saved = await getStoredHandle();
+            if (!saved) return;
+            state.directory = saved;
+            $("forget").disabled = false;
+            $("reconnect").hidden = false;
+            $("location").textContent = "A folder handle is saved in this browser. Checking permission…";
+            const permission = await saved.queryPermission({ mode: "read" });
+            if (permission === "granted") await readDirectory(saved);
+            else showMessage("The folder handle is saved. Click Reconnect to request read permission.", false);
+          } catch (error) {
+            showMessage("The saved folder handle could not be restored — " + errorDetails(error), true);
+          }
+        }
+
+        $("choose").addEventListener("click", chooseDirectory);
+        $("reconnect").addEventListener("click", reconnect);
+        $("forget").addEventListener("click", forgetFolder);
+        $("download-sample").addEventListener("click", downloadSample);
+        $("folder-input").addEventListener("change", handleFileInput);
+        window.addEventListener("pagehide", clearPreview);
+        setPill("secure-status", window.isSecureContext, window.isSecureContext ? "Secure HTTPS context" : "Secure context unavailable");
+        const topLevel = window.top === window.self;
+        setPill("context-status", topLevel, topLevel ? "Top-level page" : "Page is framed");
+        setPill("picker-status", pickerSupported, pickerSupported ? "Folder picker available" : "Folder picker unavailable");
+        setPill("storage-status", storageSupported, storageSupported ? "Browser handle storage available" : "Browser storage unavailable");
+        $("choose").disabled = !pickerSupported || !storageSupported || !topLevel;
+        if (!topLevel) showMessage("Open this page directly in its own tab. The folder picker cannot run inside a cross-origin frame.", true);
+        else if (!pickerSupported || !storageSupported) showMessage("This browser cannot use the remembered-folder test. Try the standard folder picker below.", true);
+        if (pickerSupported && storageSupported && topLevel) restoreFolder();
+      })();
+    </script>
+  </body>
+</html>
