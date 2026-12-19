@@ -4,9 +4,9 @@ This public repository contains a static GitHub Pages test for reading synthetic
 
 ## Live test page
 
-Open https://biggar-high-school.github.io/folder-picker-test/ directly in Edge or Chrome. The page starts with a visible GLOW group check and reveals the local-folder test only after Apps Script confirms a Teacher or SLT role for the current tab.
+Open https://biggar-high-school.github.io/folder-picker-test/ directly in Edge or Chrome. It automatically opens the restricted Apps Script page and checks GLOW group membership. Sign in or approve the Groups permission if asked. A Teacher or SLT result reveals the local-folder test for that tab; an unmatched role or error leaves it hidden. The check runs again on reload.
 
-The role label and a one-time state return in a URL fragment. The page validates the state, displays the label, and immediately removes the fragment. Group addresses remain in Apps Script Script Properties.
+Apps Script returns only the role label and a one-time state in a URL fragment. The page validates it, displays the role, and immediately removes the fragment. The return is automatic when the browser allows it; Apps Script displays a return link if automatic navigation is blocked.
 
 ## Apps Script setup
 

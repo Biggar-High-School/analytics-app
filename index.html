@@ -91,11 +91,11 @@
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
           <div><div class="eyebrow">Group membership</div><h2 id="access-gate-title">Check GLOW access</h2></div>
-          <button class="button primary" id="start-role-check" type="button">Check GLOW access</button>
+          <button class="button primary" id="start-role-check" type="button">Try GLOW check again</button>
         </div>
         <div class="content">
           <div id="access-status" class="message show" role="status" aria-live="polite">Access has not been checked in this tab.</div>
-          <p class="small">If your GLOW account is in the configured Teacher or SLT group, the local-folder test will open after the check.</p>
+          <p class="small">The check starts automatically when this page opens. If your GLOW account is in the configured Teacher or SLT group, the local-folder test will open after the check. You may need to sign in or approve the Google Groups permission.</p>
           <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
         </div>
       </section>
@@ -174,6 +174,7 @@
         const pickerSupported = typeof window.showDirectoryPicker === "function";
         const storageSupported = "indexedDB" in window;
         const state = { directory: null, entries: [] };
+        let roleReturnHandled = false;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -231,7 +232,8 @@
           const params = new URLSearchParams(window.location.hash.slice(1));
           const returnedRole = params.get("glowRole");
           const returnedState = params.get("glowState");
-          if (!returnedRole && !returnedState) return;
+          if (!returnedRole && !returnedState) return false;
+          roleReturnHandled = true;
 
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
           let pendingState = "";
@@ -240,11 +242,11 @@
             window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
           } catch (error) {
             showRoleStatus("This browser could not verify the return state. Start the check again.", true);
-            return;
+            return true;
           }
           if (!pendingState || returnedState !== pendingState) {
             showRoleStatus("The returned role check did not match this tab's request. Start the check again.", true);
-            return;
+            return true;
           }
 
           const labels = {
@@ -256,6 +258,7 @@
           else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
           else if (returnedRole === "error") showRoleStatus("The GLOW role check did not complete. Check the Apps Script page for its error message.", true);
           else showRoleStatus("The GLOW check returned an unexpected result.", true);
+          return true;
         }
         function openDb() {
           return new Promise((resolve, reject) => {
@@ -445,6 +448,20 @@
         $("download-sample").addEventListener("click", downloadSample);
         $("folder-input").addEventListener("change", handleFileInput);
         window.addEventListener("pagehide", clearPreview);
+        window.addEventListener("hashchange", consumeRoleReturn);
+        window.addEventListener("pageshow", (event) => {
+          if (!event.persisted) return;
+          if (consumeRoleReturn() || roleReturnHandled || !$("protected-app").hidden) return;
+          let pendingState = "";
+          try {
+            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+          } catch (error) {
+            showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
+            return;
+          }
+          if (pendingState) showRoleStatus("A previous GLOW check did not return. Click Try GLOW check again.", true);
+          else startRoleCheck();
+        });
         setPill("secure-status", window.isSecureContext, window.isSecureContext ? "Secure HTTPS context" : "Secure context unavailable");
         const topLevel = window.top === window.self;
         setPill("context-status", topLevel, topLevel ? "Top-level page" : "Page is framed");
@@ -453,7 +470,17 @@
         $("choose").disabled = !pickerSupported || !storageSupported || !topLevel;
         if (!topLevel) showMessage("Open this page directly in its own tab. The folder picker cannot run inside a cross-origin frame.", true);
         else if (!pickerSupported || !storageSupported) showMessage("This browser cannot use the remembered-folder test. Try the standard folder picker below.", true);
-        consumeRoleReturn();
+        const returnedFromCheck = consumeRoleReturn();
+        if (!returnedFromCheck) {
+          let pendingState = "";
+          try {
+            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+          } catch (error) {
+            showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
+          }
+          if (pendingState) showRoleStatus("A previous GLOW check did not return. Click Try GLOW check again.", true);
+          else startRoleCheck();
+        }
       })();
     </script>
   </body>

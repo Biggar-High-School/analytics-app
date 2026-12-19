@@ -143,7 +143,7 @@
           </div>
           <div class="message" id="role-message" role="status" data-testid="status-role-check" hidden></div>
           <p class="small" id="role-result" data-testid="text-role-result">No check has run yet.</p>
-          <p class="small">This is a role-display test only. It does not read Drive or inspect local files. Your email and group list stay in GLOW. GLOW may block the required Groups authorization scope.</p>
+          <p class="small">This is a role-display test only. It does not read Drive or inspect local files. Your email and group list stay in GLOW. GLOW may block the required Groups authorization scope. In bridge mode, the check starts automatically; you may still need to sign in or approve permission.</p>
           <div class="actions" style="margin-top:14px">
             <a class="button primary" id="return-to-pages" target="_top" hidden>Return to GitHub Pages</a>
           </div>
@@ -237,8 +237,16 @@
           fragment.set('glowRole', role);
           fragment.set('glowState', SERVER_BRIDGE_STATE);
           returnUrl.hash = fragment.toString();
-          $('return-to-pages').href = returnUrl.toString();
+          const targetUrl = returnUrl.toString();
+          $('return-to-pages').href = targetUrl;
           $('return-to-pages').hidden = false;
+          window.setTimeout(function () {
+            try {
+              window.top.location.replace(targetUrl);
+            } catch (error) {
+              // Keep the visible link as a user-activated fallback.
+            }
+          }, 800);
         } catch (error) {
           showRoleMessage('The check is complete, but the return link could not be prepared.', true);
         }
@@ -263,7 +271,7 @@
             if (['slt', 'teacher', 'none'].includes(role)) {
               if (SERVER_BRIDGE_MODE) {
                 preparePagesReturn(role);
-                showRoleMessage('The check is complete. Click Return to GitHub Pages. Only the role label will be carried back.', false);
+                showRoleMessage('The check is complete. Returning to GitHub Pages. If it does not return, click the link below.', false);
               } else {
                 showRoleMessage('Only the role result was returned. No email address or group list was sent to this page.', false);
               }
@@ -584,7 +592,12 @@
 
         const initialHash = SERVER_BRIDGE_MODE ? 'role' : location.hash.slice(1);
         showPage(VALID_PAGES.includes(initialHash) ? initialHash : SERVER_INITIAL_PAGE, false);
-        if (!SERVER_BRIDGE_MODE) restoreHandle();
+        if (SERVER_BRIDGE_MODE) {
+          $('check-role').hidden = true;
+          checkRole();
+        } else {
+          restoreHandle();
+        }
       }
 
       initialize();

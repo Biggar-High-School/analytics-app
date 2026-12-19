@@ -34,7 +34,7 @@ The GitHub Pages test keeps the local folder picker in the top-level page. The r
 
 1. After the standalone role check succeeds, replace `Code.gs` and `Index.html` with the latest versions in this folder. Keep the Script Property in Apps Script; do not add the group address to GitHub.
 2. In Apps Script, open **Deploy → Manage deployments**, edit the web app deployment, select a new version, and deploy. Keep **Execute as** set to **User accessing the web app** and access restricted to GLOW users.
-3. Open the GitHub Pages test directly and click **Start GLOW check**. Apps Script opens in the same tab. Click **Check my role**, then click **Return to GitHub Pages**. The Pages test should show the returned role label.
+3. Open the GitHub Pages test directly. It automatically opens Apps Script and runs the group check. Sign in or approve the Groups permission if asked. Apps Script returns to Pages automatically when possible; use **Return to GitHub Pages** if the browser blocks automatic navigation.
 4. If sign-in or the group check fails, read the error on the Apps Script page and report the error name or visible message.
 
 The role label and one-time state return in the URL fragment, which browsers do not send to the Pages server. The Pages test checks the state against `sessionStorage`, displays the role, and removes the fragment. Group addresses, user email, and file contents are not included.
