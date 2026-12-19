@@ -48,7 +48,7 @@
       .button:disabled { cursor: not-allowed; opacity: .55; }
       .button.danger { color: var(--red); }
       .role-frame { width: 100%; min-height: 330px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-      .role-link { display: inline-block; margin-top: 10px; color: var(--green); font-size: 12px; }
+      .role-link:not([hidden]) { display: inline-block; margin-top: 10px; color: var(--green); font-size: 12px; }
       .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #c4d6ce; border-radius: 8px; color: #315d4d; background: #eef5f0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
       .message.show { display: block; }
       .message.error { border-color: #e1c4bf; color: var(--red); background: #fbf0ed; }
