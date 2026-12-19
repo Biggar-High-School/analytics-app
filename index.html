@@ -41,7 +41,14 @@
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
-      #protected-app[hidden] { display: none !important; }
+      #checking-screen[hidden], #access-gate[hidden], #protected-app[hidden] { display: none !important; }
+      .checking-screen { display: grid; min-height: 100vh; place-items: center; padding: 24px; }
+      .checking-card { display: flex; width: min(440px, 100%); align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,254,250,.96); box-shadow: 0 12px 34px rgba(32,52,58,.08); }
+      .checking-spinner { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 2px; border: 3px solid #d6e3dc; border-top-color: var(--green); border-radius: 50%; animation: checking-spin .85s linear infinite; }
+      .checking-title { margin: 0; font-size: 17px; }
+      .checking-copy { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      @keyframes checking-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .checking-spinner { animation: none; } }
       .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
@@ -78,7 +85,17 @@
     </style>
   </head>
   <body>
-    <main class="shell" id="access-gate">
+    <main class="checking-screen" id="checking-screen" role="status" aria-live="polite">
+      <section class="checking-card">
+        <span class="checking-spinner" aria-hidden="true"></span>
+        <div>
+          <h1 class="checking-title">Checking your GLOW access</h1>
+          <p class="checking-copy">Opening the GLOW sign-in and group check. If prompted, sign in with your GLOW account.</p>
+        </div>
+      </section>
+    </main>
+
+    <main class="shell" id="access-gate" hidden>
       <header class="topline">
         <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
         <span class="eyebrow">GLOW access check</span>
@@ -196,6 +213,9 @@
           $("message").className = "message";
         }
         function showRoleStatus(text, error) {
+          $("checking-screen").hidden = true;
+          $("access-gate").hidden = false;
+          $("protected-app").hidden = true;
           const box = $("access-status");
           box.textContent = text;
           box.className = "message show" + (error ? " error" : "");
@@ -206,6 +226,7 @@
             slt: "SLT access verified for this tab."
           };
           $("access-role-label").textContent = labels[role];
+          $("checking-screen").hidden = true;
           $("access-gate").hidden = true;
           $("protected-app").hidden = false;
           if (pickerSupported && storageSupported) restoreFolder();
@@ -217,12 +238,14 @@
         }
         function startRoleCheck() {
           try {
+            $("access-gate").hidden = true;
+            $("protected-app").hidden = true;
+            $("checking-screen").hidden = false;
             const requestState = makeRoleState();
             window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             const appUrl = new URL(GAS_ROLE_CHECK_URL);
             appUrl.searchParams.set("bridge", "1");
             appUrl.searchParams.set("state", requestState);
-            showRoleStatus("Opening the GLOW role check in this tab. Return here after checking your role.", false);
             window.location.assign(appUrl.toString());
           } catch (error) {
             showRoleStatus("Could not start the GLOW role check in this browser.", true);
