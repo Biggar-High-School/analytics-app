@@ -30,14 +30,14 @@ Apps Script HTML Service uses a sandboxed iframe, and the browser File System Ac
 
 ## Connect the role result to GitHub Pages
 
-The GitHub Pages test keeps the local folder picker in the top-level page. It embeds this Apps Script project only for the GLOW role check.
+The GitHub Pages test keeps the local folder picker in the top-level page. The role check now opens Apps Script as a normal top-level page instead of embedding it, so GLOW sign-in does not have to work inside a cross-site frame.
 
 1. After the standalone role check succeeds, replace `Code.gs` and `Index.html` with the latest versions in this folder. Keep the Script Property in Apps Script; do not add the group address to GitHub.
 2. In Apps Script, open **Deploy → Manage deployments**, edit the web app deployment, select a new version, and deploy. Keep **Execute as** set to **User accessing the web app** and access restricted to GLOW users.
-3. Open the GitHub Pages test directly and click **Start GLOW check**. Then click **Check my role** inside the embedded panel. The top-level page should display the returned role label.
-4. If the frame does not respond, use its separate-tab link. This can indicate a GLOW sign-in or browser third-party-frame restriction; report only the error name or visible message.
+3. Open the GitHub Pages test directly and click **Start GLOW check**. Apps Script opens in the same tab. Click **Check my role**, then click **Return to GitHub Pages**. The Pages test should show the returned role label.
+4. If sign-in or the group check fails, read the error on the Apps Script page and report the error name or visible message.
 
-The Apps Script enables framing only for the `bridge=1` test route and sends messages only to the fixed GitHub Pages origin. Apps Script `ALLOWALL` still permits framing by other sites; this remains a test, not a security boundary.
+The role label and one-time state return in the URL fragment, which browsers do not send to the Pages server. The Pages test checks the state against `sessionStorage`, displays the role, and removes the fragment. Group addresses, user email, and file contents are not included.
 
 ## Boundaries
 

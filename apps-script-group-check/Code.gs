@@ -1,5 +1,5 @@
 const ROUTES = ['overview', 'folder', 'preview', 'role'];
-const PAGES_ORIGIN = 'https://biggar-high-school.github.io';
+const PAGES_RETURN_URL = 'https://biggar-high-school.github.io/folder-picker-test/';
 
 function doGet(e) {
   const requestedBridge = Boolean(e && e.parameter && e.parameter.bridge === '1');
@@ -21,17 +21,12 @@ function doGet(e) {
   template.webAppUrl = ScriptApp.getService().getUrl() || '';
   template.bridgeMode = bridgeMode;
   template.bridgeState = bridgeState;
-  template.pagesOrigin = PAGES_ORIGIN;
+  template.pagesReturnUrl = PAGES_RETURN_URL;
 
-  const output = template
+  return template
     .evaluate()
     .setTitle('Apps Script local folder and group test')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-
-  if (bridgeMode) {
-    output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  }
-  return output;
 }
 
 function checkConfiguredRole() {

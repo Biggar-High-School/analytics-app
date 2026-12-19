@@ -65,6 +65,7 @@
       .json-output { max-height: 420px; overflow: auto; padding: 15px; border-radius: 8px; background: #f0f1e9; color: var(--ink); font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
       .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
       .footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+      #return-to-pages[hidden] { display: none; }
       body.bridge-mode .topbar,
       body.bridge-mode .content > .eyebrow,
       body.bridge-mode .content > h1,
@@ -129,7 +130,7 @@
             <div class="privacy-card"><strong>Not uploaded</strong><p>The role check uses only the Groups scope. Local file contents are never sent to Apps Script.</p></div>
           </div>
           <div class="callout"><strong>Context test:</strong> Apps Script HTML Service runs the page in a sandboxed frame. Open the test in a new tab and compare the folder-picker result; the browser may still apply the Apps Script sandbox there. This link tests that possibility, it does not assume the picker will work.</div>
-          <div class="callout"><strong>Role test:</strong> group addresses stay in Apps Script Script Properties. In bridge mode, the page sends only the role label to the fixed GitHub Pages origin. This is interface guidance, not secure access control.</div>
+          <div class="callout"><strong>Role test:</strong> group addresses stay in Apps Script Script Properties. When launched from GitHub Pages, only the role label is carried back in a temporary URL fragment. The fragment is removed on return and is not sent to GitHub's server. This is interface guidance, not secure access control.</div>
         </section>
 
         <section id="page-role" class="panel" data-testid="page-role" hidden>
@@ -142,7 +143,10 @@
           </div>
           <div class="message" id="role-message" role="status" data-testid="status-role-check" hidden></div>
           <p class="small" id="role-result" data-testid="text-role-result">No check has run yet.</p>
-          <p class="small">This is a role-display test only. It does not read Drive, inspect local files, or send your email or group list to an external site. GLOW may block the required Groups authorization scope.</p>
+          <p class="small">This is a role-display test only. It does not read Drive or inspect local files. Your email and group list stay in GLOW. GLOW may block the required Groups authorization scope.</p>
+          <div class="actions" style="margin-top:14px">
+            <a class="button primary" id="return-to-pages" target="_top" hidden>Return to GitHub Pages</a>
+          </div>
         </section>
 
         <section id="page-folder" class="panel" data-testid="page-folder" hidden>
@@ -190,7 +194,7 @@
       const SERVER_INITIAL_PAGE = <?!= JSON.stringify(initialPage) ?>;
       const SERVER_BRIDGE_MODE = <?!= JSON.stringify(bridgeMode) ?>;
       const SERVER_BRIDGE_STATE = <?!= JSON.stringify(bridgeState) ?>;
-      const PAGES_PARENT_ORIGIN = <?!= JSON.stringify(pagesOrigin) ?>;
+      const PAGES_RETURN_URL = <?!= JSON.stringify(pagesReturnUrl) ?>;
       const VALID_PAGES = ['overview', 'folder', 'preview', 'role'];
       const DB_NAME = 'apps-script-folder-picker-test';
       const STORE_NAME = 'handles';
@@ -225,17 +229,18 @@
         message.hidden = !text;
       }
 
-      function sendRoleResultToPages(type, role, errorName) {
+      function preparePagesReturn(role) {
         if (!SERVER_BRIDGE_MODE || !SERVER_BRIDGE_STATE) return;
         try {
-          window.top.postMessage({
-            type: type,
-            state: SERVER_BRIDGE_STATE,
-            role: role || '',
-            errorName: errorName || ''
-          }, PAGES_PARENT_ORIGIN);
+          const returnUrl = new URL(PAGES_RETURN_URL);
+          const fragment = new URLSearchParams();
+          fragment.set('glowRole', role);
+          fragment.set('glowState', SERVER_BRIDGE_STATE);
+          returnUrl.hash = fragment.toString();
+          $('return-to-pages').href = returnUrl.toString();
+          $('return-to-pages').hidden = false;
         } catch (error) {
-          showRoleMessage('The role result could not be sent to the Pages test.', true);
+          showRoleMessage('The check is complete, but the return link could not be prepared.', true);
         }
       }
 
@@ -255,11 +260,16 @@
             };
             const role = response && response.role;
             result.textContent = labels[role] || 'The role check returned an unexpected result.';
-            showRoleMessage('Only the role result was returned. No email address or group list was sent to this page.', false);
             if (['slt', 'teacher', 'none'].includes(role)) {
-              sendRoleResultToPages('glow-role-result', role, '');
+              if (SERVER_BRIDGE_MODE) {
+                preparePagesReturn(role);
+                showRoleMessage('The check is complete. Click Return to GitHub Pages. Only the role label will be carried back.', false);
+              } else {
+                showRoleMessage('Only the role result was returned. No email address or group list was sent to this page.', false);
+              }
             } else {
-              sendRoleResultToPages('glow-role-error', '', 'UnexpectedResult');
+              showRoleMessage('The role check returned an unexpected result. Click Return to GitHub Pages.', true);
+              preparePagesReturn('error');
             }
             button.disabled = false;
           })
@@ -267,7 +277,7 @@
             const errorName = error && typeof error.name === 'string' ? error.name : 'AuthorizationError';
             result.textContent = 'The role check did not complete.';
             showRoleMessage('Apps Script group lookup failed (' + errorName + '). Check the Script Properties and whether GLOW permits the Groups authorization scope.', true);
-            sendRoleResultToPages('glow-role-error', '', errorName);
+            preparePagesReturn('error');
             button.disabled = false;
           })
           .checkConfiguredRole();
