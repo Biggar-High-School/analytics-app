@@ -1,32 +1,22 @@
-# Local folder access test for GitHub Pages
+# Biggar High School folder-access test
 
-This small static page checks whether a top-level GitHub Pages site can select a local, OneDrive-synced folder and read synthetic JSON in the browser. It does not use a backend, make file-content network requests, or contain student data.
+This public repository hosts a static GitHub Pages test for reading synthetic JSON from a teacher-selected local folder. It also contains a separate Apps Script prototype for testing GLOW Google Group role lookup.
 
-## Publish it in the school organization
+## Live folder-access page
 
-1. Extract this archive on your computer.
-2. In GitHub, create a **public** repository in the school organization. A suggested repository name is `local-folder-access-test`.
-3. Upload `index.html` and commit it to the repository's `main` branch.
-4. Open the repository's **Settings → Pages**.
-5. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/(root)`, then save.
-6. Wait for GitHub Pages to finish publishing. Open the resulting site URL directly in Edge or Chrome; do not embed it in SharePoint or another page for this test.
+Open https://biggar-high-school.github.io/folder-picker-test/ directly in Edge or Chrome. The page reads selected files in the browser and has no file-upload code. Use synthetic data only. The folder picker was tested on the published Pages site and restored its folder handle after a reload in the test browser.
 
-GitHub Free for organizations requires the source repository to be public for Pages. The HTML and its code will be visible to everyone. This archive contains only synthetic test data and no group addresses, credentials, or student records.
+## GLOW group-role test
 
-## Run the test
+The Apps Script source and setup guide are in [apps-script-group-check](apps-script-group-check/README.md). This is a standalone test; it is not yet connected to the Pages site. It checks the signed-in user's direct group memberships and returns only a role label.
 
-1. Download the synthetic JSON from the page.
-2. Put that file in a test folder. Do not use student records.
-3. Click **Choose folder**, select the test folder, and preview the JSON.
-4. Reload the page. If the browser says permission is needed, click **Reconnect**. Check whether the saved folder can be read again.
-5. Use **Forget folder** to clear the saved handle.
-6. If the remembered-folder picker is unavailable, try **Use standard folder picker**. That fallback does not remember the folder after reload.
+For the first test, set only TEACHER_GROUP_EMAIL in the Apps Script project's Script Properties to the temporary test group's address. Leave SLT_GROUP_EMAIL unset. Keep group addresses in GLOW; do not commit or paste them into this public repository.
 
-## Data handling
+Deploy the Apps Script web app to execute as the user accessing it, and restrict access to signed-in GLOW users. The test requests the Google Groups scope. GLOW may require administrator approval.
 
-- The browser stores only the selected directory handle in IndexedDB.
-- File contents are read and parsed in the current page; the page has no upload code or backend.
-- Folder access is per browser profile and computer. A new browser or computer needs its own selection.
-- OneDrive files must be available locally on the computer.
-- This test does not check GLOW group membership or restrict access to GitHub Pages.
+## Privacy and limits
 
+- This repository and the Pages site are public; source files are visible to everyone.
+- The Pages page reads the chosen JSON locally. OneDrive's own sync behavior is separate from the page.
+- The Apps Script prototype is only for role-display guidance. A role returned to a public browser page would not be secure authorization, and it does not yet restrict access to the site.
+- The Apps Script check does not return a user's email or the full group list. It checks direct memberships only.
