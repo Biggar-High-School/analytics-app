@@ -47,6 +47,8 @@
       .button:focus-visible, input:focus-visible { outline: 3px solid #bc7654; outline-offset: 2px; }
       .button:disabled { cursor: not-allowed; opacity: .55; }
       .button.danger { color: var(--red); }
+      .role-frame { width: 100%; min-height: 330px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      .role-link { display: inline-block; margin-top: 10px; color: var(--green); font-size: 12px; }
       .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #c4d6ce; border-radius: 8px; color: #315d4d; background: #eef5f0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
       .message.show { display: block; }
       .message.error { border-color: #e1c4bf; color: var(--red); background: #fbf0ed; }
@@ -85,12 +87,26 @@
       <section class="hero">
         <div class="eyebrow">Browser local-file test</div>
         <h1>Read a folder.<br><span>Keep the files there.</span></h1>
-        <p class="intro">Test whether a top-level GitHub Pages site can read JSON files from a teacher-selected OneDrive-synced folder. The browser reads the selected file locally; it is not uploaded or saved by this site.</p>
+        <p class="intro">Test whether a top-level GitHub Pages site can read JSON files from a teacher-selected OneDrive-synced folder. The browser reads file contents locally and never uploads them; this browser can remember the folder handle.</p>
         <div class="status-row" aria-label="Browser capabilities">
           <span id="secure-status" class="pill"><i class="dot"></i><span>Checking HTTPS</span></span>
           <span id="context-status" class="pill"><i class="dot"></i><span>Checking page context</span></span>
           <span id="picker-status" class="pill"><i class="dot"></i><span>Checking folder picker</span></span>
           <span id="storage-status" class="pill"><i class="dot"></i><span>Checking browser storage</span></span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="group-check-title">
+        <div class="panel-head">
+          <div><div class="eyebrow">GLOW group check</div><h2 id="group-check-title">Check your role</h2></div>
+          <button class="button primary" id="start-role-check" type="button">Start GLOW check</button>
+        </div>
+        <div class="content">
+          <p class="intro">This test asks the GLOW Apps Script to check the signed-in user’s group and return only a role label. The group address stays in Apps Script. This public page uses the role for interface guidance only; it is not access control.</p>
+          <div id="role-status" class="message show" role="status" aria-live="polite">No GLOW role check has run in this tab.</div>
+          <p class="small">After starting, use the “Check my role” button inside the panel below. The folder picker remains on this top-level GitHub Pages page.</p>
+          <iframe id="role-frame" class="role-frame" title="GLOW group role check" hidden referrerpolicy="origin"></iframe>
+          <a id="role-open-standalone" class="role-link" target="_blank" rel="noopener" hidden>Open the GLOW role check in a separate tab</a>
         </div>
       </section>
 
@@ -112,7 +128,7 @@
             <h3 id="preview-name"></h3>
             <pre id="json-output"></pre>
           </section>
-          <div class="callout"><strong>Privacy test:</strong> the page has no API or upload code. Only the folder handle is stored in this browser; selected file contents stay in page memory while open. The handle is tied to this browser and computer, and the browser may ask you to reconnect after reload.</div>
+          <div class="callout"><strong>Privacy test:</strong> the GLOW check sends only a role label to this page. The local JSON files are read in the browser and are never sent to Apps Script or GitHub Pages. Only the folder handle is stored in this browser; file contents stay in page memory while open.</div>
           <div class="sample">
             <div><strong>Use synthetic data only</strong><small>The sample contains no names or personal information.</small></div>
             <button class="button" id="download-sample" type="button">Download sample JSON</button>
@@ -130,12 +146,15 @@
     <script>
       (() => {
         "use strict";
+        const GAS_ROLE_CHECK_URL = "https://script.google.com/a/macros/sl.glow.scot/s/AKfycbwJ_PaFdio2KiIpjLO_x4Q-UyK6aZ2FvoKVgt4jtDb97UZJgi_ZEpw7Nu8xYCyOi2K7/exec";
         const DB_NAME = "school-local-folder-test";
         const STORE_NAME = "handles";
         const HANDLE_KEY = "selected-folder";
         const pickerSupported = typeof window.showDirectoryPicker === "function";
         const storageSupported = "indexedDB" in window;
         const state = { directory: null, entries: [] };
+        let activeRoleState = "";
+        let roleTimeout = null;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -155,6 +174,71 @@
         function clearMessage() {
           $("message").textContent = "";
           $("message").className = "message";
+        }
+        function showRoleStatus(text, error) {
+          const box = $("role-status");
+          box.textContent = text;
+          box.className = "message show" + (error ? " error" : "");
+        }
+        function makeRoleState() {
+          const bytes = new Uint8Array(18);
+          window.crypto.getRandomValues(bytes);
+          return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        }
+        function startRoleCheck() {
+          try {
+            activeRoleState = makeRoleState();
+            const frameUrl = new URL(GAS_ROLE_CHECK_URL);
+            frameUrl.searchParams.set("bridge", "1");
+            frameUrl.searchParams.set("state", activeRoleState);
+            const standaloneUrl = new URL(GAS_ROLE_CHECK_URL);
+            standaloneUrl.searchParams.set("page", "role");
+            $("role-open-standalone").href = standaloneUrl.toString();
+            $("role-open-standalone").hidden = false;
+            $("role-frame").hidden = false;
+            $("role-frame").src = frameUrl.toString();
+            showRoleStatus("GLOW role check opened. Click “Check my role” in the panel.", false);
+            clearTimeout(roleTimeout);
+            roleTimeout = setTimeout(() => {
+              if (activeRoleState) {
+                showRoleStatus("No role response reached this page. Try opening the GLOW check in a separate tab.", true);
+              }
+            }, 60000);
+          } catch (error) {
+            showRoleStatus("Could not start the GLOW role check in this browser.", true);
+          }
+        }
+        function isGoogleFrameOrigin(origin) {
+          try {
+            const url = new URL(origin);
+            const host = url.hostname.toLowerCase();
+            return url.protocol === "https:" && (
+              host === "script.google.com" ||
+              host === "googleusercontent.com" ||
+              host.endsWith(".googleusercontent.com")
+            );
+          } catch (_) {
+            return false;
+          }
+        }
+        function handleRoleMessage(event) {
+          if (!isGoogleFrameOrigin(event.origin) || !event.data || typeof event.data !== "object") return;
+          if (!activeRoleState || event.data.state !== activeRoleState) return;
+          if (event.data.type !== "glow-role-result" && event.data.type !== "glow-role-error") return;
+          clearTimeout(roleTimeout);
+          activeRoleState = "";
+          if (event.data.type === "glow-role-result") {
+            const labels = {
+              slt: "GLOW recognized the SLT role.",
+              teacher: "GLOW recognized the Teacher role.",
+              none: "GLOW did not match this account to a configured group."
+            };
+            if (labels[event.data.role]) showRoleStatus(labels[event.data.role], false);
+            else showRoleStatus("The GLOW check returned an unexpected role value.", true);
+          } else if (event.data.type === "glow-role-error") {
+            const errorName = typeof event.data.errorName === "string" ? event.data.errorName : "AuthorizationError";
+            showRoleStatus("The GLOW role check failed (" + errorName + "). Use the separate-tab link or check GLOW authorization.", true);
+          }
         }
         function openDb() {
           return new Promise((resolve, reject) => {
@@ -337,10 +421,12 @@
         }
 
         $("choose").addEventListener("click", chooseDirectory);
+        $("start-role-check").addEventListener("click", startRoleCheck);
         $("reconnect").addEventListener("click", reconnect);
         $("forget").addEventListener("click", forgetFolder);
         $("download-sample").addEventListener("click", downloadSample);
         $("folder-input").addEventListener("change", handleFileInput);
+        window.addEventListener("message", handleRoleMessage);
         window.addEventListener("pagehide", clearPreview);
         setPill("secure-status", window.isSecureContext, window.isSecureContext ? "Secure HTTPS context" : "Secure context unavailable");
         const topLevel = window.top === window.self;

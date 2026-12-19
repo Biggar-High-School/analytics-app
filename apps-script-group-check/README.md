@@ -1,6 +1,6 @@
 # Apps Script local-folder and group-check test
 
-This is a small Google Apps Script web app for testing local folder access and whether GLOW permits a server-side Google Groups check. It uses synthetic JSON only, does not read Drive files, and never sends local file contents to a server. `google.script.run` is used only to request a role label from the Apps Script group check.
+This is a small Google Apps Script web app for testing local folder access and whether GLOW permits a server-side Google Groups check. It uses synthetic JSON only, does not read Drive files, and never sends local file contents to a server. `google.script.run` requests a role label from Apps Script.
 
 Apps Script HTML Service uses a sandboxed iframe, and the browser File System Access API has top-level-origin and user-action requirements. The new-tab test checks whether a separate launch changes the result for this deployment; it is a diagnostic, not a guaranteed workaround. See [Apps Script HTML Service restrictions](https://developers.google.com/apps-script/guides/html/restrictions) and the [File System Access API specification](https://wicg.github.io/file-system-access/).
 
@@ -28,13 +28,24 @@ Apps Script HTML Service uses a sandboxed iframe, and the browser File System Ac
 6. Open **Check GLOW role** and click **Check my role**. Approve the Groups scope if GLOW offers the consent screen. With the temporary group configured as `TEACHER_GROUP_EMAIL`, the page should show **Teacher role recognized** for a member, or **No configured group matched** for a non-member.
 7. Report whether the group check succeeded or failed, the role label, and any error name. Do not send group addresses, user emails, or student data.
 
+## Connect the role result to GitHub Pages
+
+The GitHub Pages test keeps the local folder picker in the top-level page. It embeds this Apps Script project only for the GLOW role check.
+
+1. After the standalone role check succeeds, replace `Code.gs` and `Index.html` with the latest versions in this folder. Keep the Script Property in Apps Script; do not add the group address to GitHub.
+2. In Apps Script, open **Deploy → Manage deployments**, edit the web app deployment, select a new version, and deploy. Keep **Execute as** set to **User accessing the web app** and access restricted to GLOW users.
+3. Open the GitHub Pages test directly and click **Start GLOW check**. Then click **Check my role** inside the embedded panel. The top-level page should display the returned role label.
+4. If the frame does not respond, use its separate-tab link. This can indicate a GLOW sign-in or browser third-party-frame restriction; report only the error name or visible message.
+
+The Apps Script enables framing only for the `bridge=1` test route and sends messages only to the fixed GitHub Pages origin. Apps Script `ALLOWALL` still permits framing by other sites; this remains a test, not a security boundary.
+
 ## Boundaries
 
 - IndexedDB stores only the selected folder handle from the File System Access API test, if the browser permits that API.
 - The browser file-input fallback stores no handle. Selected file objects and names stay in page memory.
 - The app requests the Groups scope for one server-side role check. It does not request Drive access, user-email scope, or file-content uploads.
-- Script Properties keep the two configured group addresses inside Apps Script. The server returns only the role label and does not return the user's email or full group list.
+- Script Properties keep configured group addresses inside Apps Script. The server returns only the role label and does not return the user's email or full group list.
 - The deployment access setting controls who can open this test; the group check separately distinguishes SLT, teachers, and other signed-in users.
-- This test does not pass the role to an external static site. It checks whether GLOW permits the required scope first. Group lookup covers direct memberships; nested group membership is not checked.
+- The bridge passes the role label to the public Pages page. Group lookup covers direct memberships; nested group membership is not checked.
 - Showing or hiding interface features based on this result is not secure authorization. Users can alter client-side code in a static site.
 - For ongoing school use, keep ownership with a school-managed account and have a second maintainer. Do not rely on a personal account remaining active after you leave.

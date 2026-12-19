@@ -1,22 +1,21 @@
-# Biggar High School folder-access test
+# Biggar High School local folder and GLOW role test
 
-This public repository hosts a static GitHub Pages test for reading synthetic JSON from a teacher-selected local folder. It also contains a separate Apps Script prototype for testing GLOW Google Group role lookup.
+This public repository contains a static GitHub Pages test for reading synthetic JSON from a teacher-selected local folder, plus a separate Apps Script test for checking GLOW Google Group membership.
 
-## Live folder-access page
+## Live test page
 
-Open https://biggar-high-school.github.io/folder-picker-test/ directly in Edge or Chrome. The page reads selected files in the browser and has no file-upload code. Use synthetic data only. The folder picker was tested on the published Pages site and restored its folder handle after a reload in the test browser.
+Open https://biggar-high-school.github.io/folder-picker-test/ directly in Edge or Chrome. The page keeps the folder picker at top level and reads selected JSON in the browser. File contents are not uploaded.
 
-## GLOW group-role test
+The page also has a GLOW role-check bridge. It loads the Apps Script role check in a frame and receives only the role label. The Apps Script URL is visible in the public page source; group addresses stay in Apps Script Script Properties.
 
-The Apps Script source and setup guide are in [apps-script-group-check](apps-script-group-check/README.md). This is a standalone test; it is not yet connected to the Pages site. It checks the signed-in user's direct group memberships and returns only a role label.
+## Apps Script setup
 
-For the first test, set only TEACHER_GROUP_EMAIL in the Apps Script project's Script Properties to the temporary test group's address. Leave SLT_GROUP_EMAIL unset. Keep group addresses in GLOW; do not commit or paste them into this public repository.
+Source and setup instructions are in [apps-script-group-check](apps-script-group-check/README.md). For the one-group test, set TEACHER_GROUP_EMAIL only in Script Properties. Deploy as the user accessing the web app and restrict access to signed-in GLOW users. After updating Code.gs or Index.html, deploy a new version.
 
-Deploy the Apps Script web app to execute as the user accessing it, and restrict access to signed-in GLOW users. The test requests the Google Groups scope. GLOW may require administrator approval.
+## Data and access boundaries
 
-## Privacy and limits
-
-- This repository and the Pages site are public; source files are visible to everyone.
-- The Pages page reads the chosen JSON locally. OneDrive's own sync behavior is separate from the page.
-- The Apps Script prototype is only for role-display guidance. A role returned to a public browser page would not be secure authorization, and it does not yet restrict access to the site.
-- The Apps Script check does not return a user's email or the full group list. It checks direct memberships only.
+- The repository and GitHub Pages site are public; source is visible to everyone.
+- The page stores only the browser folder handle; JSON file contents stay in the current browser tab and are not sent to Apps Script or Pages.
+- The Apps Script check returns a role label, not the user's email or group list.
+- Role-based display is interface guidance only. A public static page cannot enforce authorization; users can alter client-side code.
+- OneDrive's own sync behavior is separate from this site. Use synthetic data while testing.

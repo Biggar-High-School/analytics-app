@@ -65,6 +65,19 @@
       .json-output { max-height: 420px; overflow: auto; padding: 15px; border-radius: 8px; background: #f0f1e9; color: var(--ink); font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
       .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
       .footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+      body.bridge-mode .topbar,
+      body.bridge-mode .content > .eyebrow,
+      body.bridge-mode .content > h1,
+      body.bridge-mode .content > .lead,
+      body.bridge-mode .badges,
+      body.bridge-mode .nav,
+      body.bridge-mode #page-overview,
+      body.bridge-mode #page-folder,
+      body.bridge-mode #page-preview,
+      body.bridge-mode .footer { display: none; }
+      body.bridge-mode .shell { max-width: 620px; padding: 0; }
+      body.bridge-mode .content { padding: 8px; }
+      body.bridge-mode #page-role { margin: 0; padding: 16px; }
       @media (max-width: 700px) {
         .shell { padding: 0 16px; }
         .content { padding-top: 26px; }
@@ -116,7 +129,7 @@
             <div class="privacy-card"><strong>Not uploaded</strong><p>The role check uses only the Groups scope. Local file contents are never sent to Apps Script.</p></div>
           </div>
           <div class="callout"><strong>Context test:</strong> Apps Script HTML Service runs the page in a sandboxed frame. Open the test in a new tab and compare the folder-picker result; the browser may still apply the Apps Script sandbox there. This link tests that possibility, it does not assume the picker will work.</div>
-          <div class="callout"><strong>Role test:</strong> group addresses stay in Apps Script Script Properties. The server returns only a role label to this page. This does not yet connect roles to the external static site or provide secure access control.</div>
+          <div class="callout"><strong>Role test:</strong> group addresses stay in Apps Script Script Properties. In bridge mode, the page sends only the role label to the fixed GitHub Pages origin. This is interface guidance, not secure access control.</div>
         </section>
 
         <section id="page-role" class="panel" data-testid="page-role" hidden>
@@ -175,6 +188,9 @@
 
     <script>
       const SERVER_INITIAL_PAGE = <?!= JSON.stringify(initialPage) ?>;
+      const SERVER_BRIDGE_MODE = <?!= JSON.stringify(bridgeMode) ?>;
+      const SERVER_BRIDGE_STATE = <?!= JSON.stringify(bridgeState) ?>;
+      const PAGES_PARENT_ORIGIN = <?!= JSON.stringify(pagesOrigin) ?>;
       const VALID_PAGES = ['overview', 'folder', 'preview', 'role'];
       const DB_NAME = 'apps-script-folder-picker-test';
       const STORE_NAME = 'handles';
@@ -209,6 +225,20 @@
         message.hidden = !text;
       }
 
+      function sendRoleResultToPages(type, role, errorName) {
+        if (!SERVER_BRIDGE_MODE || !SERVER_BRIDGE_STATE) return;
+        try {
+          window.top.postMessage({
+            type: type,
+            state: SERVER_BRIDGE_STATE,
+            role: role || '',
+            errorName: errorName || ''
+          }, PAGES_PARENT_ORIGIN);
+        } catch (error) {
+          showRoleMessage('The role result could not be sent to the Pages test.', true);
+        }
+      }
+
       function checkRole() {
         const button = $('check-role');
         const result = $('role-result');
@@ -223,14 +253,21 @@
               teacher: 'Teacher role recognized.',
               none: 'No configured teacher or SLT group matched this account.'
             };
-            result.textContent = labels[response && response.role] || 'The role check returned an unexpected result.';
+            const role = response && response.role;
+            result.textContent = labels[role] || 'The role check returned an unexpected result.';
             showRoleMessage('Only the role result was returned. No email address or group list was sent to this page.', false);
+            if (['slt', 'teacher', 'none'].includes(role)) {
+              sendRoleResultToPages('glow-role-result', role, '');
+            } else {
+              sendRoleResultToPages('glow-role-error', '', 'UnexpectedResult');
+            }
             button.disabled = false;
           })
           .withFailureHandler(function (error) {
             const errorName = error && typeof error.name === 'string' ? error.name : 'AuthorizationError';
             result.textContent = 'The role check did not complete.';
             showRoleMessage('Apps Script group lookup failed (' + errorName + '). Check the Script Properties and whether GLOW permits the Groups authorization scope.', true);
+            sendRoleResultToPages('glow-role-error', '', errorName);
             button.disabled = false;
           })
           .checkConfiguredRole();
@@ -507,6 +544,7 @@
       }
 
       function initialize() {
+        document.body.classList.toggle('bridge-mode', SERVER_BRIDGE_MODE);
         setBadge('secure-badge', window.isSecureContext, window.isSecureContext ? 'Secure context detected.' : 'The page is not a secure context.');
         const topLevel = window.self === window.top;
         const contextBadge = $('context-badge');
@@ -534,9 +572,9 @@
           if (event.persisted) restoreHandle();
         });
 
-        const initialHash = location.hash.slice(1);
+        const initialHash = SERVER_BRIDGE_MODE ? 'role' : location.hash.slice(1);
         showPage(VALID_PAGES.includes(initialHash) ? initialHash : SERVER_INITIAL_PAGE, false);
-        restoreHandle();
+        if (!SERVER_BRIDGE_MODE) restoreHandle();
       }
 
       initialize();
