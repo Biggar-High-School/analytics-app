@@ -41,6 +41,8 @@
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
+      #protected-app[hidden] { display: none !important; }
+      .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
       .button:hover:not(:disabled) { border-color: #a5b9af; }
@@ -76,7 +78,30 @@
     </style>
   </head>
   <body>
-    <main class="shell">
+    <main class="shell" id="access-gate">
+      <header class="topline">
+        <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
+        <span class="eyebrow">GLOW access check</span>
+      </header>
+      <section class="hero">
+        <div class="eyebrow">Verify before opening the test</div>
+        <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
+        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check opens in this tab and returns only the role label.</p>
+      </section>
+      <section class="panel" aria-labelledby="access-gate-title">
+        <div class="panel-head">
+          <div><div class="eyebrow">Group membership</div><h2 id="access-gate-title">Check GLOW access</h2></div>
+          <button class="button primary" id="start-role-check" type="button">Check GLOW access</button>
+        </div>
+        <div class="content">
+          <div id="access-status" class="message show" role="status" aria-live="polite">Access has not been checked in this tab.</div>
+          <p class="small">If your GLOW account is in the configured Teacher or SLT group, the local-folder test will open after the check.</p>
+          <div class="callout"><strong>Important:</strong> this is a visible interface gate only. The GitHub Pages site and its source are public, so this check cannot prevent someone from bypassing the page in their browser.</div>
+        </div>
+      </section>
+    </main>
+
+    <main class="shell" id="protected-app" hidden>
       <header class="topline">
         <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
         <span class="eyebrow">Standalone HTTPS page</span>
@@ -94,15 +119,14 @@
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="group-check-title">
+      <section class="panel" aria-labelledby="verified-access-title">
         <div class="panel-head">
-          <div><div class="eyebrow">GLOW group check</div><h2 id="group-check-title">Check your role</h2></div>
-          <button class="button primary" id="start-role-check" type="button">Start GLOW check</button>
+          <div><div class="eyebrow">GLOW access</div><h2 id="verified-access-title">Access verified for this tab</h2></div>
+          <button class="button" id="recheck-role" type="button">Check again</button>
         </div>
         <div class="content">
-          <p class="intro">This test asks the GLOW Apps Script to check the signed-in user’s group and return only a role label. The group address stays in Apps Script. This public page uses the role for interface guidance only; it is not access control.</p>
-          <div id="role-status" class="message show" role="status" aria-live="polite">No GLOW role check has run in this tab.</div>
-          <p class="small">Start opens Apps Script in this tab. After checking your role, click Return to GitHub Pages. Only the role label comes back in a temporary URL fragment, which this page removes immediately.</p>
+          <p id="access-role-label" class="access-label"></p>
+          <p class="small">Reloading this page requires another GLOW check. The group address, email, and local JSON files are not sent to GitHub Pages.</p>
         </div>
       </section>
 
@@ -171,9 +195,19 @@
           $("message").className = "message";
         }
         function showRoleStatus(text, error) {
-          const box = $("role-status");
+          const box = $("access-status");
           box.textContent = text;
           box.className = "message show" + (error ? " error" : "");
+        }
+        function showProtectedApp(role) {
+          const labels = {
+            teacher: "Teacher access verified for this tab.",
+            slt: "SLT access verified for this tab."
+          };
+          $("access-role-label").textContent = labels[role];
+          $("access-gate").hidden = true;
+          $("protected-app").hidden = false;
+          if (pickerSupported && storageSupported) restoreFolder();
         }
         function makeRoleState() {
           const bytes = new Uint8Array(18);
@@ -200,8 +234,14 @@
           if (!returnedRole && !returnedState) return;
 
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
-          const pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY);
-          window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
+          let pendingState = "";
+          try {
+            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
+          } catch (error) {
+            showRoleStatus("This browser could not verify the return state. Start the check again.", true);
+            return;
+          }
           if (!pendingState || returnedState !== pendingState) {
             showRoleStatus("The returned role check did not match this tab's request. Start the check again.", true);
             return;
@@ -212,7 +252,8 @@
             teacher: "GLOW recognized the Teacher role.",
             none: "GLOW did not match this account to a configured group."
           };
-          if (labels[returnedRole]) showRoleStatus(labels[returnedRole], false);
+          if (returnedRole === "teacher" || returnedRole === "slt") showProtectedApp(returnedRole);
+          else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
           else if (returnedRole === "error") showRoleStatus("The GLOW role check did not complete. Check the Apps Script page for its error message.", true);
           else showRoleStatus("The GLOW check returned an unexpected result.", true);
         }
@@ -398,6 +439,7 @@
 
         $("choose").addEventListener("click", chooseDirectory);
         $("start-role-check").addEventListener("click", startRoleCheck);
+        $("recheck-role").addEventListener("click", startRoleCheck);
         $("reconnect").addEventListener("click", reconnect);
         $("forget").addEventListener("click", forgetFolder);
         $("download-sample").addEventListener("click", downloadSample);
@@ -412,7 +454,6 @@
         if (!topLevel) showMessage("Open this page directly in its own tab. The folder picker cannot run inside a cross-origin frame.", true);
         else if (!pickerSupported || !storageSupported) showMessage("This browser cannot use the remembered-folder test. Try the standard folder picker below.", true);
         consumeRoleReturn();
-        if (pickerSupported && storageSupported && topLevel) restoreFolder();
       })();
     </script>
   </body>
