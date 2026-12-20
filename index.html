@@ -143,7 +143,7 @@
         </div>
         <div class="content">
           <p id="access-role-label" class="access-label"></p>
-          <p class="small">Reloading this page requires another GLOW check. The group address, email, and local JSON files are not sent to GitHub Pages.</p>
+          <p class="small">This page restores the role in this tab after reload. Other same-origin pages can read the tab-only result if they use the same check. It is an interface gate, not secure access control. The group address, email, and local JSON files are not sent to GitHub Pages.</p>
         </div>
       </section>
 
@@ -186,6 +186,7 @@
         const GAS_ROLE_CHECK_URL = "https://script.google.com/a/macros/sl.glow.scot/s/AKfycbwJ_PaFdio2KiIpjLO_x4Q-UyK6aZ2FvoKVgt4jtDb97UZJgi_ZEpw7Nu8xYCyOi2K7/exec";
         const PENDING_ROLE_STATE_KEY = "pending-glow-role-state";
         const ROLE_RESULT_STORAGE_PREFIX = "glow-role-result:";
+        const SESSION_ROLE_KEY = "glow-role-for-this-tab";
         const DB_NAME = "school-local-folder-test";
         const STORE_NAME = "handles";
         const HANDLE_KEY = "selected-folder";
@@ -233,6 +234,21 @@
           $("protected-app").hidden = false;
           if (pickerSupported && storageSupported) restoreFolder();
         }
+        function getSessionRole() {
+          try {
+            const role = window.sessionStorage.getItem(SESSION_ROLE_KEY);
+            if (role === "teacher" || role === "slt") return role;
+            if (role) window.sessionStorage.removeItem(SESSION_ROLE_KEY);
+          } catch (error) {
+            return null;
+          }
+          return null;
+        }
+        function clearSessionRole() {
+          try {
+            window.sessionStorage.removeItem(SESSION_ROLE_KEY);
+          } catch (error) {}
+        }
         function makeRoleState() {
           const bytes = new Uint8Array(18);
           window.crypto.getRandomValues(bytes);
@@ -258,6 +274,7 @@
         }
         function startRoleCheck() {
           try {
+            clearSessionRole();
             $("open-direct-check").hidden = true;
             window.clearTimeout(roleCheckTimer);
             window.clearInterval(roleResultPollTimer);
@@ -323,9 +340,18 @@
             teacher: "GLOW recognized the Teacher role.",
             none: "GLOW did not match this account to a configured group."
           };
-          if (returnedRole === "teacher" || returnedRole === "slt") showProtectedApp(returnedRole);
-          else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
-          else if (returnedRole === "error") {
+          if (returnedRole === "teacher" || returnedRole === "slt") {
+            try {
+              window.sessionStorage.setItem(SESSION_ROLE_KEY, returnedRole);
+              showProtectedApp(returnedRole);
+            } catch (error) {
+              showRoleStatus("GLOW recognized the role, but this browser could not remember it for this tab. Enable session storage and check again.", true);
+            }
+          } else if (labels[returnedRole]) {
+            clearSessionRole();
+            showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
+          } else if (returnedRole === "error") {
+            clearSessionRole();
             showRoleStatus("The GLOW check could not complete. Open the GLOW check directly to review the error.", true);
             try {
               const directState = makeRoleState();
@@ -648,17 +674,22 @@
         else if (!pickerSupported || !storageSupported) showMessage("This browser cannot use the remembered-folder test. Try the standard folder picker below.", true);
         const returnedFromCheck = consumeRoleReturn();
         if (!returnedFromCheck) {
-          let pendingState = "";
-          try {
-            pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
-          } catch (error) {
-            showRoleStatus("This browser cannot store the check state. Enable local storage and try again.", true);
-          }
-          if (pendingState) {
-            offerDirectCheck(pendingState);
-            showRoleStatus("A previous GLOW check did not return. Try the pop-up again or use the direct check.", true);
+          const sessionRole = getSessionRole();
+          if (sessionRole) {
+            showProtectedApp(sessionRole);
           } else {
-            showRoleStatus("Click Check GLOW access to verify your GLOW group.", false);
+            let pendingState = "";
+            try {
+              pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            } catch (error) {
+              showRoleStatus("This browser cannot store the check state. Enable local storage and try again.", true);
+            }
+            if (pendingState) {
+              offerDirectCheck(pendingState);
+              showRoleStatus("A previous GLOW check did not return. Try the pop-up again or use the direct check.", true);
+            } else {
+              showRoleStatus("Click Check GLOW access to verify your GLOW group.", false);
+            }
           }
         }
       })();
