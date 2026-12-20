@@ -428,7 +428,7 @@
           }
         }
         function handleRoleMessage(event) {
-          if (!event.data || !isRoleFrameSource(event.source)) return;
+          if (!event.data) return;
           const allowedOrigin = event.origin === "https://script.google.com"
             || event.origin === "https://script.googleusercontent.com"
             || event.origin === "null"
@@ -443,7 +443,8 @@
             }
             if (!roleFrame || event.data.state !== pendingState) return;
             try {
-              event.source.postMessage({ type: "glow-role-request", state: pendingState }, event.origin);
+              const targetOrigin = event.origin === "null" ? "*" : event.origin;
+              event.source.postMessage({ type: "glow-role-request", state: pendingState }, targetOrigin);
               showRoleStatus("Connected to GLOW. Checking your group…", false);
             } catch (error) {
               // The background-check timeout will offer the direct route.
@@ -455,7 +456,8 @@
           if (!handleRoleResult(event.data.role, event.data.state, true)) return;
           try {
             if (event.source) {
-              event.source.postMessage({ type: "glow-role-ack", state: event.data.state }, event.origin);
+              const targetOrigin = event.origin === "null" ? "*" : event.origin;
+              event.source.postMessage({ type: "glow-role-ack", state: event.data.state }, targetOrigin);
             }
           } catch (error) {}
         }
@@ -548,25 +550,6 @@
             if (error && error.name === "AbortError") return showMessage("Folder selection was cancelled.", false);
             showMessage(step + " failed — " + errorDetails(error), true);
           }
-        }
-        function isRoleFrameSource(source) {
-          if (!roleFrame || !source) return false;
-          const pendingFrames = [roleFrame.contentWindow];
-          const visitedFrames = new Set();
-          while (pendingFrames.length) {
-            const frameWindow = pendingFrames.pop();
-            if (!frameWindow || visitedFrames.has(frameWindow)) continue;
-            if (frameWindow === source) return true;
-            visitedFrames.add(frameWindow);
-            try {
-              for (let index = 0; index < frameWindow.frames.length; index += 1) {
-                pendingFrames.push(frameWindow.frames[index]);
-              }
-            } catch (error) {
-              // The child frame may block enumeration; its own window is still checked.
-            }
-          }
-          return false;
         }
         async function reconnect() {
           if (!state.directory) return chooseDirectory();
