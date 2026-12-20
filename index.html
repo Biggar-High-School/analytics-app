@@ -41,7 +41,7 @@
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
-      #access-gate[hidden], #protected-app[hidden] { display: none !important; }
+      #access-gate[hidden], #protected-app[hidden], #open-direct-check[hidden] { display: none !important; }
       .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
@@ -251,6 +251,7 @@
             window.localStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
             pollRoleResult(requestState);
+            $("open-direct-check").href = roleCheckUrl(requestState, false);
             const frame = document.createElement("iframe");
             frame.title = "GLOW group membership check";
             frame.tabIndex = -1;
@@ -273,7 +274,12 @@
                 showRoleStatus("This browser cannot store the check state. Open the GLOW check directly to continue.", true);
                 return;
               }
-              if (pendingState !== requestState) return;
+              if (pendingState !== requestState) {
+                window.clearInterval(roleResultPollTimer);
+                removeRoleFrame();
+                showRoleStatus("Another GLOW check replaced this request. Click Check GLOW access to try again.", true);
+                return;
+              }
               window.clearInterval(roleResultPollTimer);
               removeRoleFrame();
               offerDirectCheck(requestState);
