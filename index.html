@@ -86,7 +86,7 @@
       <section class="hero">
         <div class="eyebrow">Verify before opening the test</div>
         <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
-        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in a small pop-up and returns only the role label.</p>
+        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in the background on this page and returns only the role label.</p>
       </section>
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
@@ -97,8 +97,8 @@
           </div>
         </div>
         <div class="content">
-          <div id="access-status" class="message show" role="status" aria-live="polite">Click Check GLOW access. A small GLOW window will open, and this GitHub page will stay in place.</div>
-          <p class="small">The pop-up runs the group check and returns only the role label. If GLOW asks you to sign in or approve permission, complete that in the pop-up; this page updates when the check finishes.</p>
+          <div id="access-status" class="message show" role="status" aria-live="polite">Click Check GLOW access. The background check will keep this page in place.</div>
+          <p class="small">The check runs in a hidden Apps Script frame. If GLOW needs sign-in or permission approval, a direct-check link will appear.</p>
           <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
         </div>
       </section>
@@ -181,7 +181,7 @@
         let roleReturnHandled = false;
         let roleCheckTimer = 0;
         let roleResultPollTimer = 0;
-        let rolePopupWindow = null;
+        let roleFrame = null;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -224,11 +224,12 @@
           window.crypto.getRandomValues(bytes);
           return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
         }
-        function roleCheckUrl(requestState, popup) {
+        function roleCheckUrl(requestState, popup, iframe) {
           const appUrl = new URL(GAS_ROLE_CHECK_URL);
           appUrl.searchParams.set("bridge", "1");
           appUrl.searchParams.set("state", requestState);
           if (popup) appUrl.searchParams.set("popup", "1");
+          if (iframe) appUrl.searchParams.set("frame", "1");
           return appUrl.toString();
         }
         function offerDirectCheck(requestState) {
@@ -236,27 +237,34 @@
           link.href = roleCheckUrl(requestState, false);
           link.hidden = false;
         }
+        function removeRoleFrame() {
+          if (roleFrame) roleFrame.remove();
+          roleFrame = null;
+        }
         function startRoleCheck() {
           try {
             $("open-direct-check").hidden = true;
             window.clearTimeout(roleCheckTimer);
+            window.clearInterval(roleResultPollTimer);
+            removeRoleFrame();
             const requestState = makeRoleState();
             window.localStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
             pollRoleResult(requestState);
-            const popup = window.open(
-              roleCheckUrl(requestState, true),
-              "glow-role-check",
-              "popup,width=560,height=720,resizable=yes,scrollbars=yes"
-            );
-            rolePopupWindow = popup;
-            if (!popup) {
-              window.clearInterval(roleResultPollTimer);
-              offerDirectCheck(requestState);
-              showRoleStatus("Your browser blocked the GLOW pop-up. Allow pop-ups for this site or use the direct check.", true);
-              return;
-            }
-            showRoleStatus("The GLOW check is open in a separate window. Complete any sign-in or permission prompt; this page will update automatically.", false);
+            const frame = document.createElement("iframe");
+            frame.title = "GLOW group membership check";
+            frame.tabIndex = -1;
+            frame.setAttribute("aria-hidden", "true");
+            frame.style.position = "fixed";
+            frame.style.width = "1px";
+            frame.style.height = "1px";
+            frame.style.left = "-10000px";
+            frame.style.opacity = "0";
+            frame.style.border = "0";
+            frame.src = roleCheckUrl(requestState, false, true);
+            roleFrame = frame;
+            document.body.appendChild(frame);
+            showRoleStatus("Checking your GLOW group in the background…", false);
             roleCheckTimer = window.setTimeout(() => {
               let pendingState = "";
               try {
@@ -266,17 +274,13 @@
                 return;
               }
               if (pendingState !== requestState) return;
-              try {
-                const directState = makeRoleState();
-                window.localStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
-                offerDirectCheck(directState);
-              } catch (error) {
-                showRoleStatus("No result returned from the pop-up, and this browser could not prepare the direct check.", true);
-                return;
-              }
-              showRoleStatus("No result returned from the pop-up yet. Keep it open to finish checking, or open the check directly.", true);
-            }, 30000);
+              window.clearInterval(roleResultPollTimer);
+              removeRoleFrame();
+              offerDirectCheck(requestState);
+              showRoleStatus("The background check did not respond. Open the direct GLOW check to sign in or approve access; it will return here afterward.", true);
+            }, 20000);
           } catch (error) {
+            removeRoleFrame();
             showRoleStatus("Could not start the GLOW role check in this browser.", true);
           }
         }
@@ -296,10 +300,7 @@
           }
           window.clearTimeout(roleCheckTimer);
           window.clearInterval(roleResultPollTimer);
-          try {
-            if (rolePopupWindow && !rolePopupWindow.closed) rolePopupWindow.close();
-          } catch (error) {}
-          rolePopupWindow = null;
+          removeRoleFrame();
           roleReturnHandled = true;
           $("open-direct-check").hidden = true;
 
@@ -339,7 +340,7 @@
               }
             } catch (error) {
               window.clearInterval(roleResultPollTimer);
-              showRoleStatus("This browser could not read the GLOW result from the pop-up. Try the direct check.", true);
+              showRoleStatus("This browser could not read the GLOW result. Try the direct check.", true);
             }
           }, 250);
         }
@@ -383,14 +384,31 @@
             if (event.key !== ROLE_RESULT_STORAGE_PREFIX + result.state) return;
             handleRoleResult(result.role, result.state, true);
           } catch (error) {
-            showRoleStatus("The popup returned an unreadable role result. Start the check again.", true);
+            showRoleStatus("The returned role result could not be read. Start the check again.", true);
           }
         }
         function handleRoleMessage(event) {
           const allowedOrigin = event.origin === "https://script.google.com"
             || event.origin === "https://script.googleusercontent.com"
             || /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/i.test(event.origin);
-          if (!allowedOrigin || !event.data || event.data.type !== "glow-role-result") return;
+          if (!allowedOrigin || !event.data) return;
+          if (event.data.type === "glow-role-ready") {
+            let pendingState = "";
+            try {
+              pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            } catch (error) {
+              return;
+            }
+            if (!roleFrame || event.data.state !== pendingState) return;
+            try {
+              event.source.postMessage({ type: "glow-role-request", state: pendingState }, event.origin);
+              showRoleStatus("Connected to GLOW. Checking your group…", false);
+            } catch (error) {
+              // The background-check timeout will offer the direct route.
+            }
+            return;
+          }
+          if (event.data.type !== "glow-role-result") return;
           if (!["teacher", "slt", "none", "error"].includes(event.data.role)) return;
           if (!handleRoleResult(event.data.role, event.data.state, true)) return;
           try {
