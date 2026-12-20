@@ -274,7 +274,14 @@
                 return;
               }
               if (pendingState !== requestState) return;
-              offerDirectCheck(requestState);
+              try {
+                const directState = makeRoleState();
+                window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
+                offerDirectCheck(directState);
+              } catch (error) {
+                showRoleStatus("The background check timed out and this browser could not prepare the direct check.", true);
+                return;
+              }
               showRoleStatus("The background check did not respond. Open the GLOW check directly to sign in or review the error.", true);
             }, 15000);
           } catch (error) {
@@ -308,6 +315,7 @@
           }
           window.clearTimeout(roleCheckTimer);
           roleReturnHandled = true;
+          $("open-direct-check").hidden = true;
 
           const labels = {
             slt: "GLOW recognized the SLT role.",
