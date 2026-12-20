@@ -1,6 +1,6 @@
 # Local folder access test for GitHub Pages
 
-This static page checks whether a top-level GitHub Pages site can select a local, OneDrive-synced folder and read synthetic JSON in the browser. It also has a hidden Apps Script bridge that returns only a role label while the user stays on GitHub Pages. File contents are never sent to Apps Script or GitHub Pages.
+This static page checks whether a top-level GitHub Pages site can select a local, OneDrive-synced folder and read synthetic JSON in the browser. It also has an Apps Script popup bridge that returns only a role label to the existing GitHub Pages tab. File contents are never sent to Apps Script or GitHub Pages.
 
 ## Publish it in the school organization
 
@@ -10,7 +10,7 @@ GitHub Free for organizations requires the source repository to be public for Pa
 
 ## Run the test
 
-1. Open the page. It automatically checks GLOW in a hidden frame. A Teacher or SLT result opens the test on GitHub Pages without showing the Apps Script page. If GLOW sign-in, permission approval, browser cookie rules, or framing restrictions block the background check, the page shows an **Open GLOW check directly** fallback.
+1. Open the page and click **Check GLOW access**. The browser opens Apps Script in a popup, so the GitHub Pages tab stays in place. A Teacher or SLT result returns to that tab and tries to close the popup. If the browser blocks popup messaging, use the **Return to GitHub Pages** link in the popup.
 2. Download the synthetic JSON and put it in a test folder. Do not use student records.
 3. Click **Choose folder**, select the test folder, and preview the JSON.
 4. Reload the page. You must check GLOW access again. If the browser asks for folder permission, click **Reconnect**.
@@ -20,10 +20,10 @@ GitHub Free for organizations requires the source repository to be public for Pa
 ## Data handling
 
 - The browser stores only the selected directory handle in IndexedDB.
-- File contents are read and parsed in the current page; the hidden role bridge posts only the role label and a one-time state to the fixed GitHub Pages origin.
+- File contents are read and parsed in the current page; the popup bridge posts only the role label and a one-time state to the fixed GitHub Pages origin.
 - Folder access is per browser profile and computer. A new browser or computer needs its own selection.
 - OneDrive files must be available locally on the computer.
 - Teacher and SLT results reveal the interface only for that tab. This is a visible gate that visitors can bypass; the public GitHub Pages site is not securely access-controlled.
-- The embedded Apps Script bridge is permitted to be framed only for the role check. Its result is sent to the fixed GitHub Pages origin; Apps Script framing is not an access-control boundary.
+- The Apps Script popup does not relax the default frame policy. Its result is sent to the fixed GitHub Pages origin and checked against the one-time state.
 - Copying the public code does not give anyone access to another person's local files. Each user must grant their own browser access to their own folder.
 

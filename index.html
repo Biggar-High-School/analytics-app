@@ -41,15 +41,7 @@
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
-      #checking-screen[hidden], #access-gate[hidden], #protected-app[hidden] { display: none !important; }
-      .checking-screen { display: grid; min-height: 100vh; place-items: center; padding: 24px; }
-      .checking-card { display: flex; width: min(440px, 100%); align-items: flex-start; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,254,250,.96); box-shadow: 0 12px 34px rgba(32,52,58,.08); }
-      .checking-spinner { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 2px; border: 3px solid #d6e3dc; border-top-color: var(--green); border-radius: 50%; animation: checking-spin .85s linear infinite; }
-      .checking-title { margin: 0; font-size: 17px; }
-      .checking-copy { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
-      @keyframes checking-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .checking-spinner { animation: none; } }
-      .hidden-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
+      #access-gate[hidden], #protected-app[hidden] { display: none !important; }
       .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
@@ -86,17 +78,7 @@
     </style>
   </head>
   <body>
-    <main class="checking-screen" id="checking-screen" role="status" aria-live="polite">
-      <section class="checking-card">
-        <span class="checking-spinner" aria-hidden="true"></span>
-        <div>
-          <h1 class="checking-title">Checking your GLOW access</h1>
-          <p class="checking-copy">Checking your GLOW group in the background. If background sign-in is blocked, a direct-check option will appear.</p>
-        </div>
-      </section>
-    </main>
-
-    <main class="shell" id="access-gate" hidden>
+    <main class="shell" id="access-gate">
       <header class="topline">
         <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
         <span class="eyebrow">GLOW access check</span>
@@ -104,19 +86,19 @@
       <section class="hero">
         <div class="eyebrow">Verify before opening the test</div>
         <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
-        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in the background and returns only the role label.</p>
+        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in a small pop-up and returns only the role label.</p>
       </section>
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
           <div><div class="eyebrow">Group membership</div><h2 id="access-gate-title">Check GLOW access</h2></div>
           <div class="actions">
-            <button class="button primary" id="start-role-check" type="button">Try GLOW check again</button>
+            <button class="button primary" id="start-role-check" type="button">Check GLOW access</button>
             <a class="button" id="open-direct-check" hidden>Open GLOW check directly</a>
           </div>
         </div>
         <div class="content">
-          <div id="access-status" class="message show" role="status" aria-live="polite">Access has not been checked in this tab.</div>
-          <p class="small">The check starts automatically in the background. If GLOW requires sign-in or permission approval in a separate page, use the direct-check option below.</p>
+          <div id="access-status" class="message show" role="status" aria-live="polite">Click Check GLOW access. A small GLOW window will open, and this GitHub page will stay in place.</div>
+          <p class="small">The pop-up runs the group check and returns only the role label. If GLOW asks you to sign in or approve permission, complete that in the pop-up; this page updates when the check finishes.</p>
           <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
         </div>
       </section>
@@ -184,7 +166,6 @@
       </section>
       <footer>Open this page directly in current Edge or Chrome. Do not embed it in another site for this test. A new browser profile or computer needs a new folder selection. Do not use student records.</footer>
     </main>
-    <iframe class="hidden-frame" id="glow-check-frame" title="Background GLOW group check" aria-hidden="true" tabindex="-1"></iframe>
     <script>
       (() => {
         "use strict";
@@ -219,7 +200,6 @@
           $("message").className = "message";
         }
         function showRoleStatus(text, error) {
-          $("checking-screen").hidden = true;
           $("access-gate").hidden = false;
           $("protected-app").hidden = true;
           const box = $("access-status");
@@ -232,7 +212,6 @@
             slt: "SLT access verified for this tab."
           };
           $("access-role-label").textContent = labels[role];
-          $("checking-screen").hidden = true;
           $("access-gate").hidden = true;
           $("protected-app").hidden = false;
           if (pickerSupported && storageSupported) restoreFolder();
@@ -242,11 +221,11 @@
           window.crypto.getRandomValues(bytes);
           return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
         }
-        function roleCheckUrl(requestState, embedded) {
+        function roleCheckUrl(requestState, popup) {
           const appUrl = new URL(GAS_ROLE_CHECK_URL);
           appUrl.searchParams.set("bridge", "1");
           appUrl.searchParams.set("state", requestState);
-          if (embedded) appUrl.searchParams.set("embedded", "1");
+          if (popup) appUrl.searchParams.set("popup", "1");
           return appUrl.toString();
         }
         function offerDirectCheck(requestState) {
@@ -256,15 +235,22 @@
         }
         function startRoleCheck() {
           try {
-            $("access-gate").hidden = true;
-            $("protected-app").hidden = true;
-            $("checking-screen").hidden = false;
             $("open-direct-check").hidden = true;
             window.clearTimeout(roleCheckTimer);
             const requestState = makeRoleState();
             window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
-            $("glow-check-frame").src = roleCheckUrl(requestState, true);
+            const popup = window.open(
+              roleCheckUrl(requestState, true),
+              "glow-role-check",
+              "popup,width=560,height=720,resizable=yes,scrollbars=yes"
+            );
+            if (!popup) {
+              offerDirectCheck(requestState);
+              showRoleStatus("Your browser blocked the GLOW pop-up. Allow pop-ups for this site or use the direct check.", true);
+              return;
+            }
+            showRoleStatus("The GLOW check is open in a separate window. Complete any sign-in or permission prompt; this page will update automatically.", false);
             roleCheckTimer = window.setTimeout(() => {
               let pendingState = "";
               try {
@@ -279,25 +265,13 @@
                 window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
                 offerDirectCheck(directState);
               } catch (error) {
-                showRoleStatus("The background check timed out and this browser could not prepare the direct check.", true);
+                showRoleStatus("No result returned from the pop-up, and this browser could not prepare the direct check.", true);
                 return;
               }
-              showRoleStatus("The background check did not respond. Open the GLOW check directly to sign in or review the error.", true);
-            }, 15000);
+              showRoleStatus("No result returned from the pop-up yet. Keep it open to finish checking, or open the check directly.", true);
+            }, 30000);
           } catch (error) {
             showRoleStatus("Could not start the GLOW role check in this browser.", true);
-          }
-        }
-        function startDirectRoleCheck() {
-          try {
-            let requestState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
-            if (!requestState) {
-              requestState = makeRoleState();
-              window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
-            }
-            window.location.assign(roleCheckUrl(requestState, false));
-          } catch (error) {
-            showRoleStatus("Could not open the GLOW role check in this browser.", true);
           }
         }
         function handleRoleResult(returnedRole, returnedState, isMessage) {
@@ -325,7 +299,7 @@
           if (returnedRole === "teacher" || returnedRole === "slt") showProtectedApp(returnedRole);
           else if (labels[returnedRole]) showRoleStatus(labels[returnedRole] + " The test remains locked.", true);
           else if (returnedRole === "error") {
-            showRoleStatus("The background check could not complete. Open the GLOW check directly to review the error.", true);
+            showRoleStatus("The GLOW check could not complete. Open the GLOW check directly to review the error.", true);
             try {
               const directState = makeRoleState();
               window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
@@ -554,8 +528,10 @@
             showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
             return;
           }
-          if (pendingState) showRoleStatus("A previous GLOW check did not return. Click Try GLOW check again.", true);
-          else startRoleCheck();
+          if (pendingState) {
+            offerDirectCheck(pendingState);
+            showRoleStatus("A previous GLOW check did not return. Try the pop-up again or use the direct check.", true);
+          }
         });
         setPill("secure-status", window.isSecureContext, window.isSecureContext ? "Secure HTTPS context" : "Secure context unavailable");
         const topLevel = window.top === window.self;
@@ -573,8 +549,12 @@
           } catch (error) {
             showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
           }
-          if (pendingState) showRoleStatus("A previous GLOW check did not return. Click Try GLOW check again.", true);
-          else startRoleCheck();
+          if (pendingState) {
+            offerDirectCheck(pendingState);
+            showRoleStatus("A previous GLOW check did not return. Try the pop-up again or use the direct check.", true);
+          } else {
+            showRoleStatus("Click Check GLOW access to verify your GLOW group.", false);
+          }
         }
       })();
     </script>

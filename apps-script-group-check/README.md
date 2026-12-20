@@ -30,14 +30,14 @@ Apps Script HTML Service uses a sandboxed iframe, and the browser File System Ac
 
 ## Connect the role result to GitHub Pages
 
-The GitHub Pages test keeps the local folder picker in the top-level page and runs the read-only role check in a hidden Apps Script frame. Apps Script posts only the role label and a one-time state to the fixed GitHub Pages origin. The folder picker itself remains top-level.
+The GitHub Pages test keeps the local folder picker in its top-level page and opens Apps Script in a small popup after the user clicks **Check GLOW access**. Apps Script posts only the role label and a one-time state to the fixed GitHub Pages origin, then tries to close the popup. The folder picker itself remains top-level.
 
 1. After the standalone role check succeeds, replace `Code.gs` and `Index.html` with the latest versions in this folder. Keep the Script Property in Apps Script; do not add the group address to GitHub.
 2. In Apps Script, open **Deploy → Manage deployments**, edit the web app deployment, select a new version, and deploy. Keep **Execute as** set to **User accessing the web app** and access restricted to GLOW users.
-3. Open the GitHub Pages test directly. It automatically runs the group check in a hidden frame. A Teacher or SLT result reveals the test without showing the Apps Script page.
-4. If GLOW sign-in, permission approval, browser cookie rules, or frame restrictions block the hidden check, use **Open GLOW check directly** on the Pages gate. This fallback may show the Apps Script role page and its return link.
+3. Open the GitHub Pages test directly and click **Check GLOW access**. The browser opens the Apps Script check in a popup because browsers block popups launched automatically on page load.
+4. A Teacher or SLT result returns to the original GitHub Pages tab and tries to close the popup. If the browser blocks popup messaging or closing, use the visible **Return to GitHub Pages** link in the popup.
 
-The embedded bridge uses `XFrameOptionsMode.ALLOWALL` only on the bridge response because Apps Script blocks framing by default. This permits any site to frame that response. The embedded page hides its UI and sends results only to the fixed GitHub Pages origin; do not treat this as an access-control boundary. The Pages test validates the one-time state against `sessionStorage`. Group addresses, user email, and file contents are not included.
+The popup bridge does not relax Apps Script's frame policy. The Pages test validates the one-time state against `sessionStorage`. Group addresses, user email, and file contents are not included.
 
 ## Boundaries
 
@@ -47,6 +47,6 @@ The embedded bridge uses `XFrameOptionsMode.ALLOWALL` only on the bridge respons
 - Script Properties keep configured group addresses inside Apps Script. The server returns only the role label and does not return the user's email or full group list.
 - The deployment access setting controls who can open this test; the group check separately distinguishes SLT, teachers, and other signed-in users.
 - The bridge passes the role label to the public Pages page. Group lookup covers direct memberships; nested group membership is not checked.
-- The framed bridge response can be embedded by any site, but only posts a role result to the fixed Pages origin and hides its role UI.
+- The popup bridge posts a role result only to the fixed Pages origin and uses a one-time state checked in the original tab.
 - Showing or hiding interface features based on this result is not secure authorization. Users can alter client-side code in a static site.
 - For ongoing school use, keep ownership with a school-managed account and have a second maintainer. Do not rely on a personal account remaining active after you leave.

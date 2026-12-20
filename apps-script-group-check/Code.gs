@@ -9,7 +9,7 @@ function doGet(e) {
     : '';
   const bridgeState = /^[a-f0-9]{36}$/i.test(candidateState) ? candidateState : '';
   const bridgeMode = requestedBridge && Boolean(bridgeState);
-  const embeddedMode = bridgeMode && Boolean(e && e.parameter && e.parameter.embedded === '1');
+  const popupMode = bridgeMode && Boolean(e && e.parameter && e.parameter.popup === '1');
   let requestedPage = 'overview';
   if (bridgeMode) {
     requestedPage = 'role';
@@ -22,22 +22,15 @@ function doGet(e) {
   template.initialPage = ROUTES.includes(requestedPage) ? requestedPage : 'overview';
   template.webAppUrl = ScriptApp.getService().getUrl() || '';
   template.bridgeMode = bridgeMode;
-  template.embeddedMode = embeddedMode;
+  template.popupMode = popupMode;
   template.bridgeState = bridgeState;
   template.pagesReturnUrl = PAGES_RETURN_URL;
   template.pagesOrigin = PAGES_ORIGIN;
 
-  const output = template
+  return template
     .evaluate()
     .setTitle('Apps Script local folder and group test')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-
-  if (embeddedMode) {
-    // Only the read-only role bridge can be framed. Its client sends results
-    // to the fixed Pages origin, and hides all role details inside the frame.
-    output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  }
-  return output;
 }
 
 function checkConfiguredRole() {

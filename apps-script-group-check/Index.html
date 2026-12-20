@@ -79,7 +79,6 @@
       body.bridge-mode .shell { max-width: 620px; padding: 0; }
       body.bridge-mode .content { padding: 8px; }
       body.bridge-mode #page-role { margin: 0; padding: 16px; }
-      body.embedded-bridge-mode { display: none !important; }
       @media (max-width: 700px) {
         .shell { padding: 0 16px; }
         .content { padding-top: 26px; }
@@ -194,7 +193,7 @@
     <script>
       const SERVER_INITIAL_PAGE = <?!= JSON.stringify(initialPage) ?>;
       const SERVER_BRIDGE_MODE = <?!= JSON.stringify(bridgeMode) ?>;
-      const SERVER_EMBEDDED_MODE = <?!= JSON.stringify(embeddedMode) ?>;
+      const SERVER_POPUP_MODE = <?!= JSON.stringify(popupMode) ?>;
       const SERVER_BRIDGE_STATE = <?!= JSON.stringify(bridgeState) ?>;
       const PAGES_RETURN_URL = <?!= JSON.stringify(pagesReturnUrl) ?>;
       const PAGES_ORIGIN = <?!= JSON.stringify(pagesOrigin) ?>;
@@ -234,19 +233,37 @@
 
       function preparePagesReturn(role) {
         if (!SERVER_BRIDGE_MODE || !SERVER_BRIDGE_STATE) return;
-        if (SERVER_EMBEDDED_MODE) {
-          try {
-            window.top.postMessage({
-              type: 'glow-role-result',
-              role: role,
-              state: SERVER_BRIDGE_STATE
-            }, PAGES_ORIGIN);
-          } catch (error) {
-            // The Pages gate will offer the direct-check fallback on timeout.
-          }
-          return;
-        }
         try {
+          if (SERVER_POPUP_MODE) {
+            let sentToOpener = false;
+            try {
+              const opener = window.top.opener;
+              if (opener && !opener.closed) {
+                opener.postMessage({
+                  type: 'glow-role-result',
+                  role: role,
+                  state: SERVER_BRIDGE_STATE
+                }, PAGES_ORIGIN);
+                sentToOpener = true;
+              }
+            } catch (error) {
+              // Keep the return link visible if the popup cannot reach its opener.
+            }
+            if (sentToOpener && role !== 'error') {
+              showRoleMessage('The check is complete. GitHub Pages received the result; this window should close shortly.', false);
+              window.setTimeout(function () {
+                try {
+                  window.top.close();
+                } catch (error) {
+                  // The user can close this popup after the Pages tab updates.
+                }
+              }, 400);
+            } else if (!sentToOpener) {
+              showRoleMessage('The result could not return to the original tab. Close this window and use the direct-check option on GitHub Pages.', role === 'error');
+            }
+            return;
+          }
+
           const returnUrl = new URL(PAGES_RETURN_URL);
           const fragment = new URLSearchParams();
           fragment.set('glowRole', role);
@@ -286,7 +303,9 @@
             if (['slt', 'teacher', 'none'].includes(role)) {
               if (SERVER_BRIDGE_MODE) {
                 preparePagesReturn(role);
-                showRoleMessage('The check is complete. Returning to GitHub Pages. If it does not return, click the link below.', false);
+                if (!SERVER_POPUP_MODE) {
+                  showRoleMessage('The check is complete. Returning to GitHub Pages. If it does not return, click the link below.', false);
+                }
               } else {
                 showRoleMessage('Only the role result was returned. No email address or group list was sent to this page.', false);
               }
@@ -578,7 +597,6 @@
 
       function initialize() {
         document.body.classList.toggle('bridge-mode', SERVER_BRIDGE_MODE);
-        document.body.classList.toggle('embedded-bridge-mode', SERVER_EMBEDDED_MODE);
         setBadge('secure-badge', window.isSecureContext, window.isSecureContext ? 'Secure context detected.' : 'The page is not a secure context.');
         const topLevel = window.self === window.top;
         const contextBadge = $('context-badge');
