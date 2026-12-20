@@ -197,6 +197,7 @@
         let roleCheckTimer = 0;
         let roleResultPollTimer = 0;
         let roleFrame = null;
+        let lastRoleBridgeMessage = null;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -282,6 +283,7 @@
             const requestState = makeRoleState();
             window.localStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
+            lastRoleBridgeMessage = null;
             pollRoleResult(requestState);
             $("open-direct-check").href = roleCheckUrl(requestState, false);
             const frame = document.createElement("iframe");
@@ -308,7 +310,10 @@
               }
               window.clearInterval(roleResultPollTimer);
               offerDirectCheck(requestState);
-              showRoleStatus("The embedded check did not respond. Use Check my role in the panel below, or open the direct GLOW check.", true);
+              const diagnostic = lastRoleBridgeMessage
+                ? ` Last message: ${lastRoleBridgeMessage.type} from ${lastRoleBridgeMessage.origin} origin; request state ${lastRoleBridgeMessage.stateMatches ? "matched" : "did not match"}.`
+                : " No GLOW bridge message reached this page.";
+              showRoleStatus("The embedded check did not respond." + diagnostic + " Use Check my role in the panel below, or open the direct GLOW check.", true);
             }, 20000);
           } catch (error) {
             removeRoleFrame();
@@ -428,23 +433,25 @@
           }
         }
         function handleRoleMessage(event) {
-          if (!event.data) return;
+          if (!event.data || typeof event.data.type !== "string" || !event.data.type.startsWith("glow-role-")) return;
+          let pendingState = "";
+          try {
+            pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+          } catch (error) {}
           const allowedOrigin = event.origin === "https://script.google.com"
             || event.origin === "https://script.googleusercontent.com"
-            || event.origin === "null"
-            || /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/i.test(event.origin);
+            || /^https:\/\/[a-z0-9-]+[-.]script\.googleusercontent\.com$/i.test(event.origin);
+          lastRoleBridgeMessage = {
+            type: event.data.type,
+            origin: allowedOrigin ? "Google" : event.origin,
+            stateMatches: Boolean(pendingState && event.data.state === pendingState)
+          };
           if (!allowedOrigin) return;
           if (event.data.type === "glow-role-ready") {
-            let pendingState = "";
-            try {
-              pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
-            } catch (error) {
-              return;
-            }
+            if (!pendingState) return;
             if (!roleFrame || event.data.state !== pendingState) return;
             try {
-              const targetOrigin = event.origin === "null" ? "*" : event.origin;
-              event.source.postMessage({ type: "glow-role-request", state: pendingState }, targetOrigin);
+              event.source.postMessage({ type: "glow-role-request", state: pendingState }, event.origin);
               showRoleStatus("Connected to GLOW. Checking your group…", false);
             } catch (error) {
               // The background-check timeout will offer the direct route.
@@ -456,8 +463,7 @@
           if (!handleRoleResult(event.data.role, event.data.state, true)) return;
           try {
             if (event.source) {
-              const targetOrigin = event.origin === "null" ? "*" : event.origin;
-              event.source.postMessage({ type: "glow-role-ack", state: event.data.state }, targetOrigin);
+              event.source.postMessage({ type: "glow-role-ack", state: event.data.state }, event.origin);
             }
           } catch (error) {}
         }
