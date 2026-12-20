@@ -180,6 +180,8 @@
         const state = { directory: null, entries: [] };
         let roleReturnHandled = false;
         let roleCheckTimer = 0;
+        let roleResultPollTimer = 0;
+        let rolePopupWindow = null;
         const $ = (id) => document.getElementById(id);
         const sample = {
           kind: "synthetic-test-only",
@@ -241,12 +243,15 @@
             const requestState = makeRoleState();
             window.localStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
+            pollRoleResult(requestState);
             const popup = window.open(
               roleCheckUrl(requestState, true),
               "glow-role-check",
               "popup,width=560,height=720,resizable=yes,scrollbars=yes"
             );
+            rolePopupWindow = popup;
             if (!popup) {
+              window.clearInterval(roleResultPollTimer);
               offerDirectCheck(requestState);
               showRoleStatus("Your browser blocked the GLOW pop-up. Allow pop-ups for this site or use the direct check.", true);
               return;
@@ -290,6 +295,11 @@
             return false;
           }
           window.clearTimeout(roleCheckTimer);
+          window.clearInterval(roleResultPollTimer);
+          try {
+            if (rolePopupWindow && !rolePopupWindow.closed) rolePopupWindow.close();
+          } catch (error) {}
+          rolePopupWindow = null;
           roleReturnHandled = true;
           $("open-direct-check").hidden = true;
 
@@ -311,6 +321,27 @@
             showRoleStatus("The GLOW check returned an unexpected result. Try the check again.", true);
           }
           return true;
+        }
+        function pollRoleResult(requestState) {
+          window.clearInterval(roleResultPollTimer);
+          roleResultPollTimer = window.setInterval(() => {
+            try {
+              const pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+              if (pendingState !== requestState) {
+                window.clearInterval(roleResultPollTimer);
+                return;
+              }
+              const stored = window.localStorage.getItem(ROLE_RESULT_STORAGE_PREFIX + requestState);
+              if (!stored) return;
+              const result = JSON.parse(stored);
+              if (result && result.state === requestState) {
+                handleRoleResult(result.role, result.state, true);
+              }
+            } catch (error) {
+              window.clearInterval(roleResultPollTimer);
+              showRoleStatus("This browser could not read the GLOW result from the pop-up. Try the direct check.", true);
+            }
+          }, 250);
         }
         function consumeRoleReturn() {
           const params = new URLSearchParams(window.location.hash.slice(1));
@@ -570,6 +601,7 @@
             return;
           }
           if (pendingState) {
+            pollRoleResult(pendingState);
             offerDirectCheck(pendingState);
             showRoleStatus("A previous GLOW check did not return. Try the pop-up again or use the direct check.", true);
           }
