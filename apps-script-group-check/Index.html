@@ -208,6 +208,8 @@
         notes: ['This file is synthetic.', 'No names or personal information are included.']
       };
       const state = { directory: null, entries: [], selectedName: '', parsed: null, parseError: '' };
+      let popupAckTimer = 0;
+      let popupAckReceived = false;
       const $ = (id) => document.getElementById(id);
 
       function setBadge(id, available, detail) {
@@ -231,45 +233,88 @@
         message.hidden = !text;
       }
 
+      function closeRolePopup() {
+        try {
+          window.top.close();
+        } catch (error) {
+          // Try the current window next.
+        }
+        try {
+          window.close();
+        } catch (error) {
+          // The user can close this popup after Pages confirms the result.
+        }
+      }
+
+      function returnPopupToPages(targetUrl, role) {
+        window.removeEventListener('message', handlePopupAck);
+        $('return-to-pages').href = targetUrl;
+        $('return-to-pages').hidden = false;
+        showRoleMessage(
+          'GitHub Pages has not confirmed the result yet. Returning to Pages should update the original tab; use the link below if needed.',
+          role === 'error'
+        );
+        window.setTimeout(function () {
+          try {
+            window.top.location.replace(targetUrl);
+          } catch (error) {
+            // The visible link remains available if Apps Script blocks top-level navigation.
+          }
+        }, 500);
+      }
+
+      function handlePopupAck(event) {
+        if (!SERVER_POPUP_MODE || event.origin !== PAGES_ORIGIN
+          || !event.data || event.data.type !== 'glow-role-ack'
+          || event.data.state !== SERVER_BRIDGE_STATE) return;
+        popupAckReceived = true;
+        window.removeEventListener('message', handlePopupAck);
+        window.clearTimeout(popupAckTimer);
+        showRoleMessage('GitHub Pages received the role result. This window should close shortly.', false);
+        window.setTimeout(closeRolePopup, 400);
+      }
+
       function preparePagesReturn(role) {
         if (!SERVER_BRIDGE_MODE || !SERVER_BRIDGE_STATE) return;
         try {
+          const returnUrl = new URL(PAGES_RETURN_URL);
+          const fragment = new URLSearchParams();
+          fragment.set('glowRole', role);
+          fragment.set('glowState', SERVER_BRIDGE_STATE);
+          if (SERVER_POPUP_MODE) returnUrl.searchParams.set('glowPopupReturn', '1');
+          returnUrl.hash = fragment.toString();
+          const targetUrl = returnUrl.toString();
+
           if (SERVER_POPUP_MODE) {
-            let sentToOpener = false;
+            let opener = null;
             try {
-              const opener = window.top.opener;
-              if (opener && !opener.closed) {
+              opener = window.top.opener;
+            } catch (error) {
+              // Continue with the same-origin return fallback.
+            }
+            if (opener && !opener.closed) {
+              popupAckReceived = false;
+              window.addEventListener('message', handlePopupAck);
+              try {
                 opener.postMessage({
                   type: 'glow-role-result',
                   role: role,
                   state: SERVER_BRIDGE_STATE
                 }, PAGES_ORIGIN);
-                sentToOpener = true;
+                showRoleMessage('Sending the role result to GitHub Pages…', false);
+                popupAckTimer = window.setTimeout(function () {
+                  if (!popupAckReceived) returnPopupToPages(targetUrl, role);
+                }, 1500);
+              } catch (error) {
+                window.removeEventListener('message', handlePopupAck);
+                returnPopupToPages(targetUrl, role);
               }
-            } catch (error) {
-              // Keep the return link visible if the popup cannot reach its opener.
-            }
-            if (sentToOpener && role !== 'error') {
-              showRoleMessage('The check is complete. GitHub Pages received the result; this window should close shortly.', false);
-              window.setTimeout(function () {
-                try {
-                  window.top.close();
-                } catch (error) {
-                  // The user can close this popup after the Pages tab updates.
-                }
-              }, 400);
-            } else if (!sentToOpener) {
-              showRoleMessage('The result could not return to the original tab. Close this window and use the direct-check option on GitHub Pages.', role === 'error');
+            } else {
+              returnPopupToPages(targetUrl, role);
             }
             return;
           }
 
-          const returnUrl = new URL(PAGES_RETURN_URL);
-          const fragment = new URLSearchParams();
-          fragment.set('glowRole', role);
-          fragment.set('glowState', SERVER_BRIDGE_STATE);
-          returnUrl.hash = fragment.toString();
-          const targetUrl = returnUrl.toString();
           $('return-to-pages').href = targetUrl;
           $('return-to-pages').hidden = false;
           window.setTimeout(function () {

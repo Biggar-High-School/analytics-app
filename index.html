@@ -171,6 +171,7 @@
         "use strict";
         const GAS_ROLE_CHECK_URL = "https://script.google.com/a/macros/sl.glow.scot/s/AKfycbwJ_PaFdio2KiIpjLO_x4Q-UyK6aZ2FvoKVgt4jtDb97UZJgi_ZEpw7Nu8xYCyOi2K7/exec";
         const PENDING_ROLE_STATE_KEY = "pending-glow-role-state";
+        const ROLE_RESULT_STORAGE_PREFIX = "glow-role-result:";
         const DB_NAME = "school-local-folder-test";
         const STORE_NAME = "handles";
         const HANDLE_KEY = "selected-folder";
@@ -238,7 +239,7 @@
             $("open-direct-check").hidden = true;
             window.clearTimeout(roleCheckTimer);
             const requestState = makeRoleState();
-            window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
+            window.localStorage.setItem(PENDING_ROLE_STATE_KEY, requestState);
             roleReturnHandled = false;
             const popup = window.open(
               roleCheckUrl(requestState, true),
@@ -254,7 +255,7 @@
             roleCheckTimer = window.setTimeout(() => {
               let pendingState = "";
               try {
-                pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+                pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
               } catch (error) {
                 showRoleStatus("This browser cannot store the check state. Open the GLOW check directly to continue.", true);
                 return;
@@ -262,7 +263,7 @@
               if (pendingState !== requestState) return;
               try {
                 const directState = makeRoleState();
-                window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
+                window.localStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
                 offerDirectCheck(directState);
               } catch (error) {
                 showRoleStatus("No result returned from the pop-up, and this browser could not prepare the direct check.", true);
@@ -277,15 +278,16 @@
         function handleRoleResult(returnedRole, returnedState, isMessage) {
           let pendingState = "";
           try {
-            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
             if (!pendingState || returnedState !== pendingState) {
               if (!isMessage) showRoleStatus("The returned role check did not match this tab's request. Start the check again.", true);
               return !isMessage;
             }
-            window.sessionStorage.removeItem(PENDING_ROLE_STATE_KEY);
+            window.localStorage.removeItem(PENDING_ROLE_STATE_KEY);
+            window.localStorage.removeItem(ROLE_RESULT_STORAGE_PREFIX + returnedState);
           } catch (error) {
             showRoleStatus("This browser could not verify the return state. Start the check again.", true);
-            return true;
+            return false;
           }
           window.clearTimeout(roleCheckTimer);
           roleReturnHandled = true;
@@ -302,7 +304,7 @@
             showRoleStatus("The GLOW check could not complete. Open the GLOW check directly to review the error.", true);
             try {
               const directState = makeRoleState();
-              window.sessionStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
+              window.localStorage.setItem(PENDING_ROLE_STATE_KEY, directState);
               offerDirectCheck(directState);
             } catch (error) {}
           } else {
@@ -315,10 +317,43 @@
           const returnedRole = params.get("glowRole");
           const returnedState = params.get("glowState");
           if (!returnedRole && !returnedState) return false;
+          const popupReturn = new URLSearchParams(window.location.search).get("glowPopupReturn") === "1";
           roleReturnHandled = true;
 
-          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+          window.history.replaceState(null, "", window.location.pathname);
+          if (popupReturn) return storePopupReturn(returnedRole, returnedState);
           return handleRoleResult(returnedRole, returnedState, false);
+        }
+        function storePopupReturn(returnedRole, returnedState) {
+          try {
+            if (!["teacher", "slt", "none", "error"].includes(returnedRole)) {
+              showRoleStatus("The popup returned an unknown role result. Start the check again.", true);
+              return true;
+            }
+            if (window.localStorage.getItem(PENDING_ROLE_STATE_KEY) !== returnedState) {
+              showRoleStatus("This popup result no longer matches the check in the original tab. Close it and try again.", true);
+              return true;
+            }
+            window.localStorage.setItem(
+              ROLE_RESULT_STORAGE_PREFIX + returnedState,
+              JSON.stringify({ role: returnedRole, state: returnedState })
+            );
+            showRoleStatus("The GLOW result was sent to the original GitHub Pages tab. This window should close shortly.", false);
+            window.setTimeout(() => window.close(), 400);
+          } catch (error) {
+            showRoleStatus("The result reached GitHub Pages, but this browser could not return it to the original tab. Close this window and use the direct check there.", true);
+          }
+          return true;
+        }
+        function handleRoleStorage(event) {
+          if (!event.key || !event.key.startsWith(ROLE_RESULT_STORAGE_PREFIX) || !event.newValue) return;
+          try {
+            const result = JSON.parse(event.newValue);
+            if (event.key !== ROLE_RESULT_STORAGE_PREFIX + result.state) return;
+            handleRoleResult(result.role, result.state, true);
+          } catch (error) {
+            showRoleStatus("The popup returned an unreadable role result. Start the check again.", true);
+          }
         }
         function handleRoleMessage(event) {
           const allowedOrigin = event.origin === "https://script.google.com"
@@ -326,7 +361,12 @@
             || /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/i.test(event.origin);
           if (!allowedOrigin || !event.data || event.data.type !== "glow-role-result") return;
           if (!["teacher", "slt", "none", "error"].includes(event.data.role)) return;
-          handleRoleResult(event.data.role, event.data.state, true);
+          if (!handleRoleResult(event.data.role, event.data.state, true)) return;
+          try {
+            if (event.source) {
+              event.source.postMessage({ type: "glow-role-ack", state: event.data.state }, event.origin);
+            }
+          } catch (error) {}
         }
         function openDb() {
           return new Promise((resolve, reject) => {
@@ -517,15 +557,16 @@
         $("folder-input").addEventListener("change", handleFileInput);
         window.addEventListener("pagehide", clearPreview);
         window.addEventListener("message", handleRoleMessage);
+        window.addEventListener("storage", handleRoleStorage);
         window.addEventListener("hashchange", consumeRoleReturn);
         window.addEventListener("pageshow", (event) => {
           if (!event.persisted) return;
           if (consumeRoleReturn() || roleReturnHandled || !$("protected-app").hidden) return;
           let pendingState = "";
           try {
-            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
           } catch (error) {
-            showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
+            showRoleStatus("This browser cannot store the check state. Enable local storage and try again.", true);
             return;
           }
           if (pendingState) {
@@ -545,9 +586,9 @@
         if (!returnedFromCheck) {
           let pendingState = "";
           try {
-            pendingState = window.sessionStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
+            pendingState = window.localStorage.getItem(PENDING_ROLE_STATE_KEY) || "";
           } catch (error) {
-            showRoleStatus("This browser cannot store the check state. Use a browser with session storage enabled.", true);
+            showRoleStatus("This browser cannot store the check state. Enable local storage and try again.", true);
           }
           if (pendingState) {
             offerDirectCheck(pendingState);
