@@ -41,7 +41,7 @@
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
-      #access-gate[hidden], #protected-app[hidden], #open-direct-check[hidden] { display: none !important; }
+      #access-gate[hidden], #protected-app[hidden], #open-direct-check[hidden], #role-frame-panel[hidden] { display: none !important; }
       .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
       .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
       .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
@@ -52,6 +52,10 @@
       .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #c4d6ce; border-radius: 8px; color: #315d4d; background: #eef5f0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
       .message.show { display: block; }
       .message.error { border-color: #e1c4bf; color: var(--red); background: #fbf0ed; }
+      .role-frame-panel { margin-top: 16px; }
+      .role-frame-help { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .role-frame-wrap { min-height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #f1f1ef; }
+      .role-frame-slot iframe { display: block; width: 100%; height: 560px; border: 0; background: var(--surface); }
       .location { min-height: 28px; color: var(--muted); font-size: 12px; line-height: 1.5; }
       .files { display: grid; gap: 7px; margin-top: 12px; }
       .file { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -73,6 +77,7 @@
         .panel-head { align-items: flex-start; flex-direction: column; }
         .actions { width: 100%; }
         .actions .button { flex: 1; }
+        .role-frame-slot iframe { height: 600px; }
         .sample { align-items: flex-start; flex-direction: column; }
       }
     </style>
@@ -86,7 +91,7 @@
       <section class="hero">
         <div class="eyebrow">Verify before opening the test</div>
         <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
-        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check runs in the background on this page and returns only the role label.</p>
+        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check stays on this page in an embedded GLOW panel and returns only the role label.</p>
       </section>
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
@@ -97,9 +102,18 @@
           </div>
         </div>
         <div class="content">
-          <div id="access-status" class="message show" role="status" aria-live="polite">Click Check GLOW access. The background check will keep this page in place.</div>
-          <p class="small">The check runs in a hidden Apps Script frame. If GLOW needs sign-in or permission approval, a direct-check link will appear.</p>
+          <div id="access-status" class="message show" role="status" aria-live="polite">Click Check GLOW access to open the check on this page.</div>
+          <p class="small">The Apps Script check appears in a panel below and should run automatically. If it does not start, click <strong>Check my role</strong> inside that panel.</p>
           <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
+        </div>
+      </section>
+      <section class="panel role-frame-panel" id="role-frame-panel" aria-labelledby="role-frame-title" hidden>
+        <div class="panel-head">
+          <div><div class="eyebrow">GLOW group check</div><h2 id="role-frame-title">Check your role</h2></div>
+        </div>
+        <div class="content">
+          <p class="role-frame-help" id="role-frame-help">The check stays on this page. If it does not start automatically, use the button inside the panel.</p>
+          <div class="role-frame-wrap"><div class="role-frame-slot" id="role-frame-slot"></div></div>
         </div>
       </section>
     </main>
@@ -240,6 +254,7 @@
         function removeRoleFrame() {
           if (roleFrame) roleFrame.remove();
           roleFrame = null;
+          $("role-frame-panel").hidden = true;
         }
         function startRoleCheck() {
           try {
@@ -254,18 +269,13 @@
             $("open-direct-check").href = roleCheckUrl(requestState, false);
             const frame = document.createElement("iframe");
             frame.title = "GLOW group membership check";
-            frame.tabIndex = -1;
-            frame.setAttribute("aria-hidden", "true");
-            frame.style.position = "fixed";
-            frame.style.width = "1px";
-            frame.style.height = "1px";
-            frame.style.left = "-10000px";
-            frame.style.opacity = "0";
-            frame.style.border = "0";
+            frame.className = "role-frame";
+            frame.setAttribute("aria-describedby", "role-frame-help");
             frame.src = roleCheckUrl(requestState, false, true);
             roleFrame = frame;
-            document.body.appendChild(frame);
-            showRoleStatus("Checking your GLOW group in the background…", false);
+            $("role-frame-panel").hidden = false;
+            $("role-frame-slot").appendChild(frame);
+            showRoleStatus("Opening the GLOW check below. If it does not start automatically, use Check my role in the panel.", false);
             roleCheckTimer = window.setTimeout(() => {
               let pendingState = "";
               try {
@@ -276,14 +286,12 @@
               }
               if (pendingState !== requestState) {
                 window.clearInterval(roleResultPollTimer);
-                removeRoleFrame();
-                showRoleStatus("Another GLOW check replaced this request. Click Check GLOW access to try again.", true);
+                showRoleStatus("Another GLOW check replaced this request. Click Check GLOW access to start again.", true);
                 return;
               }
               window.clearInterval(roleResultPollTimer);
-              removeRoleFrame();
               offerDirectCheck(requestState);
-              showRoleStatus("The background check did not respond. Open the direct GLOW check to sign in or approve access; it will return here afterward.", true);
+              showRoleStatus("The embedded check did not respond. Use Check my role in the panel below, or open the direct GLOW check.", true);
             }, 20000);
           } catch (error) {
             removeRoleFrame();
