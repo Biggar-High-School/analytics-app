@@ -4,7 +4,7 @@ This static page checks whether a top-level GitHub Pages site can select a local
 
 ## Publish it in the school organization
 
-This test is deployed at https://biggar-high-school.github.io/folder-picker-test/. Its repository and source are public. For another deployment, upload `index.html` to the root of a public repository and enable GitHub Pages from `main` and `/(root)`.
+This test is deployed at https://biggar-high-school.github.io/analytics-app/. Its repository and source are public. For another deployment, upload `index.html` to the root of a public repository and enable GitHub Pages from `main` and `/(root)`.
 
 GitHub Free for organizations requires the source repository to be public for Pages. The HTML and its code will be visible to everyone. The Apps Script deployment URL is visible in the page source; group addresses remain only in Apps Script Script Properties.
 
