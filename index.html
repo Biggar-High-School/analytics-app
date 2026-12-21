@@ -5,111 +5,157 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>Local Folder Access Test</title>
+    <title>Biggar High School Analytics</title>
     <style>
       :root {
         color-scheme: light;
         font-family: "Segoe UI", Arial, sans-serif;
-        --ink: #20343a;
-        --muted: #66777a;
-        --paper: #f7f5ef;
-        --surface: #fffefa;
-        --line: #deddd3;
-        --green: #2d625c;
-        --green-soft: #e6efeb;
-        --red: #9f4942;
+        --ink: #101828;
+        --muted: #475467;
+        --paper: #f5f7fa;
+        --surface: #ffffff;
+        --line: #d0d5dd;
+        --blue: #175cd3;
+        --blue-dark: #1849a9;
+        --blue-soft: #eff8ff;
+        --red: #d92d20;
+        --red-soft: #fef3f2;
       }
       * { box-sizing: border-box; }
-      body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: radial-gradient(circle at 90% 0, #ede7d4 0, transparent 28rem), var(--paper); }
+      body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: var(--paper); }
       button, input { font: inherit; }
-      .shell { width: min(900px, 100%); margin: 0 auto; padding: 24px 20px 48px; }
+      #access-gate[hidden], #protected-app[hidden], #open-direct-check[hidden], #role-frame-panel[hidden], #reconnect[hidden] { display: none !important; }
+      .shell { width: min(920px, 100%); margin: 0 auto; padding: 28px 22px 48px; }
       .topline { display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-      .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
-      .mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--green); background: var(--green-soft); }
+      .brand { display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 700; }
+      .mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; color: #fff; background: var(--blue); font-size: 11px; letter-spacing: .04em; }
       .eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-      .hero { padding: 42px 0 24px; }
-      h1 { margin: 10px 0; font-size: clamp(36px, 7vw, 58px); line-height: 1.02; letter-spacing: -.05em; }
-      h1 span { color: var(--green); font-weight: 500; }
+      .hero { padding: 40px 0 24px; }
+      h1 { margin: 10px 0; font-size: clamp(34px, 5vw, 52px); line-height: 1.04; letter-spacing: -.045em; }
+      h1 span { color: var(--blue); font-weight: 600; }
       .intro { max-width: 680px; color: var(--muted); font-size: 15px; line-height: 1.65; }
       .status-row, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
       .status-row { margin-top: 18px; }
-      .pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 20px; color: var(--muted); background: var(--surface); font-size: 11px; }
-      .dot { width: 7px; height: 7px; border-radius: 50%; background: #87958a; }
-      .pill.good .dot { background: #4c885f; }
-      .pill.bad .dot { background: #b0554d; }
-      .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,254,250,.94); }
+      .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 2px rgba(16,24,40,.04); }
       .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 17px 19px; border-bottom: 1px solid var(--line); }
       h2 { margin: 5px 0 0; font-size: 19px; }
       .content { padding: 17px 19px 19px; }
-      #access-gate[hidden], #protected-app[hidden], #open-direct-check[hidden], #role-frame-panel[hidden] { display: none !important; }
-      .access-label { color: var(--green); font-size: 12px; font-weight: 700; }
-      .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; }
-      .button.primary { border-color: var(--green); color: #fff; background: var(--green); }
-      .button:hover:not(:disabled) { border-color: #a5b9af; }
-      .button:focus-visible, input:focus-visible { outline: 3px solid #bc7654; outline-offset: 2px; }
+      .access-label { color: var(--blue-dark); font-size: 12px; font-weight: 700; }
+      .button { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+      .button.primary { border-color: var(--blue); color: #fff; background: var(--blue); }
+      .button.primary:hover:not(:disabled) { border-color: var(--blue-dark); background: var(--blue-dark); }
+      .button:hover:not(:disabled) { border-color: var(--blue); }
+      .button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
       .button:disabled { cursor: not-allowed; opacity: .55; }
       .button.danger { color: var(--red); }
-      .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #c4d6ce; border-radius: 8px; color: #315d4d; background: #eef5f0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+      .message { display: none; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #b2ddff; border-radius: 7px; color: #1849a9; background: var(--blue-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
       .message.show { display: block; }
-      .message.error { border-color: #e1c4bf; color: var(--red); background: #fbf0ed; }
+      .message.error { border-color: #fecdca; color: var(--red); background: var(--red-soft); }
       .role-frame-panel { display: none !important; margin-top: 16px; }
       .role-frame-help { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
-      .role-frame-wrap { min-height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #f1f1ef; }
+      .role-frame-wrap { min-height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
       .role-frame-slot iframe { display: block; width: 100%; height: 560px; border: 0; background: var(--surface); }
-      .location { min-height: 28px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+      .location { min-height: 28px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
       .files { display: grid; gap: 7px; margin-top: 12px; }
-      .file { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+      .file { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
       .file-name { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
       .empty { padding: 18px 10px; color: var(--muted); font-size: 12px; line-height: 1.6; text-align: center; }
       .preview { display: none; margin-top: 15px; border-top: 1px solid var(--line); padding-top: 14px; }
       .preview.show { display: block; }
       .preview h3 { margin: 0 0 9px; font-size: 13px; overflow-wrap: anywhere; }
-      pre { max-height: 320px; overflow: auto; margin: 0; padding: 13px; border-radius: 8px; color: #324c48; background: #f0f1e9; font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-      .callout { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--green); border-radius: 0 8px 8px 0; color: #48635d; background: var(--green-soft); font-size: 11px; line-height: 1.6; }
+      pre { max-height: 320px; overflow: auto; margin: 0; padding: 13px; border-radius: 7px; color: var(--ink); background: #f2f4f7; font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+      .callout { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--blue); border-radius: 0 7px 7px 0; color: #344054; background: var(--blue-soft); font-size: 11px; line-height: 1.6; }
       .sample { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
       .sample strong { display: block; font-size: 11px; }
       .sample small { color: var(--muted); font-size: 10px; }
       footer { margin-top: 22px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.6; }
       .hidden-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+      .app-shell { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; background: var(--paper); }
+      .sidebar { position: sticky; top: 0; display: flex; flex-direction: column; min-width: 0; height: 100vh; padding: 22px 17px 18px; border-right: 1px solid var(--line); background: var(--surface); }
+      .sidebar-brand { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 0 5px 19px; border-bottom: 1px solid var(--line); }
+      .sidebar-brand-copy { min-width: 0; }
+      .sidebar-brand-copy strong { display: block; font-size: 13px; line-height: 1.35; }
+      .sidebar-brand-copy span { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+      .sidebar-nav { flex: 1; padding: 24px 3px; }
+      .sidebar-section-label { margin: 0 8px 11px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+      .sidebar-placeholder { margin: 0; padding: 13px 12px; border-left: 3px solid var(--red); color: var(--muted); background: #f8fafc; font-size: 12px; line-height: 1.5; }
+      .sidebar-folder { padding: 16px 0 0; border-top: 1px solid var(--line); }
+      .sidebar-folder h2 { margin: 5px 0 7px; font-size: 14px; }
+      .sidebar-folder .location { min-height: 0; margin-bottom: 11px; font-size: 11px; }
+      .folder-controls { display: grid; gap: 7px; }
+      .folder-controls .button { width: 100%; }
+      .app-main { min-width: 0; }
+      .app-topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 66px; padding: 12px 30px; border-bottom: 1px solid var(--line); background: var(--surface); }
+      .breadcrumb { color: var(--muted); font-size: 12px; }
+      .breadcrumb strong { color: var(--ink); }
+      .role-tools { display: flex; align-items: center; gap: 12px; }
+      .workspace { width: min(1180px, 100%); margin: 0 auto; padding: 34px 30px 44px; }
+      .workspace-heading { margin: 0 0 24px; }
+      .workspace-heading h1 { margin: 7px 0 8px; font-size: clamp(28px, 4vw, 38px); }
+      .workspace-heading p:last-child { max-width: 680px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+      .data-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .data-panel-heading h2 { margin: 0; font-size: 16px; }
+      .empty-state { margin-top: 18px; padding: 28px 20px; border: 1px dashed #98a2b3; border-radius: 12px; background: var(--surface); }
+      .empty-state h2 { margin: 0 0 7px; font-size: 15px; }
+      .empty-state p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+      .app-footer { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.6; }
       @media (max-width: 640px) {
         .shell { padding: 18px 14px 32px; }
-        .hero { padding-top: 32px; }
+        .hero { padding-top: 30px; }
         .panel-head { align-items: flex-start; flex-direction: column; }
         .actions { width: 100%; }
         .actions .button { flex: 1; }
         .role-frame-slot iframe { height: 600px; }
         .sample { align-items: flex-start; flex-direction: column; }
       }
+      @media (max-width: 760px) {
+        .app-shell { grid-template-columns: 1fr; }
+        .sidebar { position: static; height: auto; padding: 15px 16px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+        .sidebar-brand { padding-bottom: 13px; }
+        .sidebar-nav { flex: none; padding: 14px 0; }
+        .sidebar-section-label { margin-left: 4px; }
+        .sidebar-placeholder { padding: 9px 10px; }
+        .sidebar-folder { padding-top: 13px; }
+        .app-topline { min-height: 58px; padding: 10px 16px; }
+        .role-tools { gap: 8px; }
+        .workspace { padding: 25px 16px 32px; }
+      }
+      @media (max-width: 480px) {
+        .topline { align-items: flex-start; flex-direction: column; gap: 12px; }
+        .app-topline { align-items: flex-start; flex-direction: column; }
+        .role-tools { width: 100%; justify-content: space-between; }
+        .data-panel-heading { align-items: flex-start; flex-direction: column; }
+      }
     </style>
   </head>
   <body>
-    <main class="shell" id="access-gate">
+    <main class="shell gate-shell" id="access-gate">
       <header class="topline">
-        <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
-        <span class="eyebrow">GLOW access check</span>
+        <div class="brand"><span class="mark" aria-hidden="true">BHS</span><span>Biggar High School Analytics</span></div>
+        <span class="eyebrow">Secure access</span>
       </header>
       <section class="hero">
-        <div class="eyebrow">Verify before opening the test</div>
-        <h1>Sign in with GLOW.<br><span>Check your group.</span></h1>
-        <p class="intro">The test stays hidden until Apps Script confirms a Teacher or SLT role for this GLOW account. The check starts automatically in a hidden frame and returns only the role label.</p>
+        <div class="eyebrow">Biggar High School</div>
+        <h1>School analytics.<br><span>In one place.</span></h1>
+        <p class="intro">Sign in with your GLOW account to open the analytics workspace. Your role is checked automatically before the app loads.</p>
       </section>
       <section class="panel" aria-labelledby="access-gate-title">
         <div class="panel-head">
-          <div><div class="eyebrow">Group membership</div><h2 id="access-gate-title">Check GLOW access</h2></div>
+          <div><div class="eyebrow">GLOW account</div><h2 id="access-gate-title">Verify your access</h2></div>
           <div class="actions">
-            <button class="button primary" id="start-role-check" type="button">Check GLOW access</button>
-            <a class="button" id="open-direct-check" hidden>Open GLOW check directly</a>
+            <button class="button primary" id="start-role-check" type="button">Check access</button>
+            <a class="button" id="open-direct-check" hidden>Open GLOW check</a>
           </div>
         </div>
         <div class="content">
-          <div id="access-status" class="message show" role="status" aria-live="polite">Checking your GLOW group…</div>
-          <p class="small">The GLOW check starts automatically in the background. If sign-in or permission approval is required, open the direct GLOW check when it appears.</p>
-          <div class="callout"><strong>Important:</strong> this is a visible interface gate only; visitors can bypass it in their browser. Anyone can copy the public code, but that does not give them access to your local files. Each person must grant their own browser access to their own folder, and this page does not upload file contents.</div>
+          <div id="access-status" class="message show" role="status" aria-live="polite">Checking your GLOW account…</div>
+          <p class="small">The check runs automatically. If GLOW asks you to sign in or approve access, use the direct-check button when it appears.</p>
+          <div class="callout"><strong>Your data stays local:</strong> the folder picker runs in your browser. This page does not upload folder contents.</div>
         </div>
       </section>
       <section class="panel role-frame-panel" id="role-frame-panel" aria-labelledby="role-frame-title" hidden>
         <div class="panel-head">
-          <div><div class="eyebrow">GLOW group check</div><h2 id="role-frame-title">Check your role</h2></div>
+          <div><div class="eyebrow">GLOW group check</div><h2 id="role-frame-title">Verify account</h2></div>
         </div>
         <div class="content">
           <p class="role-frame-help" id="role-frame-help">The check stays on this page. If it does not start automatically, use the button inside the panel.</p>
@@ -118,68 +164,81 @@
       </section>
     </main>
 
-    <main class="shell" id="protected-app" hidden>
-      <header class="topline">
-        <div class="brand"><span class="mark" aria-hidden="true">▣</span><span>Local folder test</span></div>
-        <span class="eyebrow">Standalone HTTPS page</span>
-      </header>
-
-      <section class="hero">
-        <div class="eyebrow">Browser local-file test</div>
-        <h1>Read a folder.<br><span>Keep the files there.</span></h1>
-        <p class="intro">Test whether a top-level GitHub Pages site can read JSON files from a teacher-selected OneDrive-synced folder. The browser reads file contents locally and never uploads them; this browser can remember the folder handle.</p>
-        <div class="status-row" aria-label="Browser capabilities">
-          <span id="secure-status" class="pill"><i class="dot"></i><span>Checking HTTPS</span></span>
-          <span id="context-status" class="pill"><i class="dot"></i><span>Checking page context</span></span>
-          <span id="picker-status" class="pill"><i class="dot"></i><span>Checking folder picker</span></span>
-          <span id="storage-status" class="pill"><i class="dot"></i><span>Checking browser storage</span></span>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="verified-access-title">
-        <div class="panel-head">
-          <div><div class="eyebrow">GLOW access</div><h2 id="verified-access-title">Access verified for this tab</h2></div>
-          <button class="button" id="recheck-role" type="button">Check again</button>
-        </div>
-        <div class="content">
-          <p id="access-role-label" class="access-label"></p>
-          <p class="small">This page restores the role in this tab after reload. Other same-origin pages can read the tab-only result if they use the same check. It is an interface gate, not secure access control. The group address, email, and local JSON files are not sent to GitHub Pages.</p>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="test-title">
-        <div class="panel-head">
-          <div><div class="eyebrow">Folder access</div><h2 id="test-title">Choose a test folder</h2></div>
-          <div class="actions">
-            <button class="button primary" id="choose" type="button">Choose folder</button>
-            <button class="button" id="reconnect" type="button" hidden>Reconnect</button>
-            <button class="button danger" id="forget" type="button" disabled>Forget folder</button>
+    <div id="protected-app" hidden>
+      <div class="app-shell">
+        <aside class="sidebar" aria-label="Analytics workspace">
+          <div class="sidebar-brand">
+            <span class="mark" aria-hidden="true">BHS</span>
+            <div class="sidebar-brand-copy"><strong>Biggar High School</strong><span>Analytics</span></div>
           </div>
-        </div>
-        <div class="content">
-          <div id="message" class="message" role="status" aria-live="polite"></div>
-          <div id="location" class="location">No folder selected in this browser.</div>
-          <div id="files" class="files" aria-live="polite"></div>
-          <div id="empty" class="empty">Choose a folder containing the downloaded synthetic JSON. Only JSON files directly inside it will be listed.</div>
-          <section id="preview" class="preview" aria-label="JSON preview">
-            <h3 id="preview-name"></h3>
-            <pre id="json-output"></pre>
+
+          <div class="sidebar-nav">
+            <p class="sidebar-section-label">Analytics pages</p>
+            <nav id="analytics-navigation" aria-label="Analytics pages">
+              <p class="sidebar-placeholder">Your analytics pages will be added here.</p>
+            </nav>
+          </div>
+
+          <section class="sidebar-folder" aria-labelledby="folder-picker-title">
+            <div class="eyebrow">Local data</div>
+            <h2 id="folder-picker-title">Data folder</h2>
+            <div id="location" class="location" aria-live="polite">No folder selected in this browser.</div>
+            <div class="folder-controls">
+              <button class="button primary" id="choose" type="button">Choose data folder</button>
+              <button class="button" id="reconnect" type="button" hidden>Reconnect folder</button>
+              <button class="button danger" id="forget" type="button" disabled>Forget folder</button>
+            </div>
           </section>
-          <div class="callout"><strong>Privacy test:</strong> the GLOW check sends only a role label to this page. The local JSON files are read in the browser and are never sent to Apps Script or GitHub Pages. Only the folder handle is stored in this browser; file contents stay in page memory while open.</div>
-          <div class="sample">
-            <div><strong>Use synthetic data only</strong><small>The sample contains no names or personal information.</small></div>
-            <button class="button" id="download-sample" type="button">Download sample JSON</button>
-          </div>
-          <div class="actions" style="margin-top:14px">
-            <label class="button" for="folder-input">Use standard folder picker
-              <input class="hidden-input" id="folder-input" type="file" webkitdirectory directory multiple accept=".json,application/json">
-            </label>
-          </div>
-          <div class="callout"><strong>Fallback:</strong> if this browser blocks the remembered-folder picker, choose the folder with the standard file picker. That method cannot restore the selection after reload.</div>
+        </aside>
+
+        <div class="app-main">
+          <header class="app-topline">
+            <div class="breadcrumb"><span>Workspace</span> &nbsp;/&nbsp; <strong>Analytics</strong></div>
+            <div class="role-tools">
+              <span id="access-role-label" class="access-label"></span>
+              <button class="button" id="recheck-role" type="button">Check access</button>
+            </div>
+          </header>
+
+          <main class="workspace">
+            <header class="workspace-heading">
+              <div class="eyebrow">Biggar High School</div>
+              <h1>Analytics</h1>
+              <p>Your analytics workspace is ready. Choose a data folder from the bottom of the sidebar; pages will be added here as you define them.</p>
+            </header>
+
+            <section class="panel" aria-labelledby="data-folder-heading">
+              <div class="panel-head data-panel-heading">
+                <h2 id="data-folder-heading">Files in your data folder</h2>
+                <div class="actions">
+                  <button class="button" id="download-sample" type="button">Download sample JSON</button>
+                  <label class="button" for="folder-input">Use standard folder picker
+                    <input class="hidden-input" id="folder-input" type="file" webkitdirectory directory multiple accept=".json,application/json">
+                  </label>
+                </div>
+              </div>
+              <div class="content">
+                <div id="message" class="message" role="status" aria-live="polite"></div>
+                <div id="files" class="files" aria-live="polite"></div>
+                <div id="empty" class="empty">Choose a data folder from the sidebar to see its JSON files here.</div>
+                <section id="preview" class="preview" aria-label="JSON preview">
+                  <h3 id="preview-name"></h3>
+                  <pre id="json-output"></pre>
+                </section>
+                <div class="callout"><strong>Privacy:</strong> files are read in this browser and are never sent to Apps Script or GitHub Pages. Only the folder handle is stored in this browser; file contents stay in page memory while open.</div>
+              </div>
+            </section>
+
+            <section class="empty-state" aria-labelledby="analytics-pages-empty">
+              <h2 id="analytics-pages-empty">Analytics pages will appear here</h2>
+              <p>The navigation area is ready. Add the page list when you have decided which analytics belong in the app.</p>
+            </section>
+
+            <footer class="app-footer">Access is checked through GLOW. This interface gate is not secure authorization; local files remain on this device.</footer>
+          </main>
         </div>
-      </section>
-      <footer>Open this page directly in current Edge or Chrome. Do not embed it in another site for this test. A new browser profile or computer needs a new folder selection. Do not use student records.</footer>
-    </main>
+      </div>
+    </div>
     <script>
       (() => {
         "use strict";
@@ -204,11 +263,6 @@
           classSummary: { totalItems: 3, notes: ["Made-up example data.", "No names or personal information."] }
         };
 
-        function setPill(id, good, text) {
-          const pill = $(id);
-          pill.className = "pill " + (good ? "good" : "bad");
-          pill.lastElementChild.textContent = text;
-        }
         function showMessage(text, error) {
           const box = $("message");
           box.textContent = text;
@@ -674,11 +728,7 @@
             showRoleStatus("A previous GLOW check did not return. Retry the check or open the direct GLOW check.", true);
           }
         });
-        setPill("secure-status", window.isSecureContext, window.isSecureContext ? "Secure HTTPS context" : "Secure context unavailable");
         const topLevel = window.top === window.self;
-        setPill("context-status", topLevel, topLevel ? "Top-level page" : "Page is framed");
-        setPill("picker-status", pickerSupported, pickerSupported ? "Folder picker available" : "Folder picker unavailable");
-        setPill("storage-status", storageSupported, storageSupported ? "Browser handle storage available" : "Browser storage unavailable");
         $("choose").disabled = !pickerSupported || !storageSupported || !topLevel;
         if (!topLevel) showMessage("Open this page directly in its own tab. The folder picker cannot run inside a cross-origin frame.", true);
         else if (!pickerSupported || !storageSupported) showMessage("This browser cannot use the remembered-folder test. Try the standard folder picker below.", true);
