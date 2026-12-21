@@ -1,5 +1,5 @@
 const ROUTES = ['overview', 'folder', 'preview', 'role'];
-const PAGES_RETURN_URL = 'https://biggar-high-school.github.io/folder-picker-test/';
+const PAGES_RETURN_URL = 'https://biggar-high-school.github.io/analytics-app/';
 const PAGES_ORIGIN = 'https://biggar-high-school.github.io';
 
 function doGet(e) {
