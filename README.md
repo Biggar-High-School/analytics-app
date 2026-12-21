@@ -4,7 +4,7 @@ This public repository contains a static GitHub Pages test for reading synthetic
 
 ## Live test page
 
-Open https://biggar-high-school.github.io/folder-picker-test/ in Edge or Chrome and click **Check GLOW access**. A small Apps Script popup runs the GLOW group check while the GitHub Pages tab stays open. A Teacher or SLT result returns to the original tab and reveals the local-folder test. The popup waits for the page to acknowledge the role before trying to close.
+Open https://biggar-high-school.github.io/analytics-app/ in Edge or Chrome and click **Check GLOW access**. A small Apps Script popup runs the GLOW group check while the GitHub Pages tab stays open. A Teacher or SLT result returns to the original tab and reveals the local-folder test. The popup waits for the page to acknowledge the role before trying to close.
 
 Browsers block popups launched automatically when a page loads, so one click is required. If GLOW sign-in disconnects the popup from its opener, the popup returns to GitHub Pages and sends the one-time role result through local storage shared with the original tab. If automatic return is blocked, click **Return to GitHub Pages** in the popup. A direct-check option remains available if the popup cannot return.
 
